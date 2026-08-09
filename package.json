@@ -1,0 +1,67 @@
+{
+  "name": "life-progress",
+  "version": "4.4.4",
+  "description": "生命进度 — 每20秒截屏 + GLM-4.6V-FlashX 云端视觉分析 → 10min汇总 → 每日AI日记 → Agentic问答",
+  "author": "SpiralQWQ",
+  "main": "main.js",
+  "scripts": {
+    "start": "node scripts/verify-vendor-checksum.js && node scripts/verify-sri.js --check && electron .",
+    "dev": "electron . --dev",
+    "test": "node scripts/verify-config-constants-sync.js && node scripts/verify-date-utils-sync.js && node scripts/verify-css-category-sync.js && node scripts/verify-sri.js && node scripts/verify-vendor-checksum.js && node scripts/check-audit-restore.js",
+    "build": "electron-builder --win nsis",
+    "verify:config-constants": "node scripts/verify-config-constants-sync.js",
+    "verify:date-utils": "node scripts/verify-date-utils-sync.js",
+    "verify:css-category": "node scripts/verify-css-category-sync.js",
+    "verify:sri": "node scripts/verify-sri.js",
+    "verify:vendor": "node scripts/verify-vendor-checksum.js",
+    "security:audit": "node scripts/security-audit.js",
+    "security:audit:production": "node scripts/security-audit.js --production",
+    "security:audit:quiet": "node scripts/security-audit.js --quiet"
+  },
+  "dependencies": {
+    "adm-zip": "^0.6.0",
+    "archiver": "^7.0.1",
+    "dompurify": "^3.4.12",
+    "electron-updater": "^6.8.9",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.8"
+  },
+  "devDependencies": {
+    "electron": "^43.0.0",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "com.lifeprogress.app",
+    "productName": "LifeProgress",
+    "directories": {
+      "output": "dist"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "SpiralQWQ",
+        "repo": "life-progress",
+        "releaseType": "release"
+      }
+    ],
+    "files": [
+      "**/*",
+      "!screenshots/**",
+      "!summaries/**",
+      "!diaries/**",
+      "!audit/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "logo.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "runAfterFinish": true,
+      "shortcutName": "生命进度",
+      "artifactName": "LifeProgress-${version}-Setup.${ext}"
+    }
+  }
+}

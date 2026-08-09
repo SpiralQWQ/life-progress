@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'none'; img-src 'self' data:; style-src-attr 'unsafe-inline'; style-src-elem 'self' 'unsafe-inline'; connect-src 'self' https://open.bigmodel.cn https://dashscope.aliyuncs.com; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none';"><!-- Note: connect-src/img-src kept for built-in providers + data-URI avatars; renderer cannot be the trust boundary because all API calls flow through main-process IPC. img-src `data:` is required ONLY for the two inline-SVG avatar fallbacks (user "我" / AI bubble); CSP cannot express a MIME prefix, so renderer.js _safeImgSrc() enforces an exact allowlist at every data:-capable img sink (see renderer.js). style-src-attr 'unsafe-inline' + style-src-elem 'unsafe-inline' are REQUIRED and cannot be tightened to 'style-src ''self''' because: (1) under CSP3, CSSOM property setters are governed by style-src-attr, and renderer.js sets dozens of .style.display/.style.cssText/.style.width dynamically (tab switches, overlays, heatmap, skeleton loaders, date pickers); (2) renderer.js _syncCatHeatmapCss() injects a <style id="catHeatmapCss"> element whose content is strictly validated hex colors converted to numeric rgb only. CSP STYLE-SINK AUDIT (2026-08-04): no setAttribute('style', ...) call exists in renderer.js; every cssText/.style.* sink is a constant literal, a numeric-derived value (pct/width/height), or a validated internal palette color (_CAT_COLORS, _YEAR_HEAT_LEVEL_ALPHAS, ternary of CSS vars) — never raw user-controlled text; _applyBgStyle() sets only a validated file:-URL into the --appearance-bg custom property. With script-src locked to 'self' + SRI, no CSS-based injection can escalate to script execution. DEFENSE-IN-DEPTH (2026-08-05): every non-literal .style.cssText write is now routed through the whitelisted _safeCssText()/_setStyleCssText() validator in renderer.js (enum/numeric/palette CSS grammar only; rejects url(/expression/javascript:/@import/{}/<>), and scripts/verify-style-sink.js statically asserts the invariant "no user/LLM string reaches a style sink" as a regression test: R1 no setAttribute('style',...); R2 any .style.cssText RHS must be a string literal or the whitelisted helper; R3 the helpers must exist; R4 script-src must stay 'self' (no 'unsafe-inline'/'unsafe-eval') so style can never escalate to script. -->
+<title>生命进度</title>
+<link rel="stylesheet" href="renderer.css">
+
+</head>
+<body>
+<div class="fluid-layer"><div class="blob"></div><div class="blob"></div><div class="blob"></div></div>
+<div class="flash-layer" id="flashLayer"></div>
+<div class="flow-layer" id="flowLayer"></div>
+
+<div class="tab-bar">
+  <button class="tab-btn active" data-tab="monitor">📡 监控</button>
+  <button class="tab-btn" data-tab="dynamic" id="tabDynamic">📊 动态 <span class="tab-badge" id="summBadge">汇总中</span></button>
+  <button class="tab-btn" data-tab="diary">📖 日记</button>
+  <button class="tab-btn" data-tab="dashboard">📈 看板</button>
+  <button class="tab-btn" data-tab="qa">💬 问答</button>
+  <button class="tab-btn" data-tab="settings">⚙️ 设置</button>
+  <button class="tab-btn" data-tab="gallery">🖤 画廊</button>
+  <button class="tab-btn" data-tab="stats">📊 统计</button>
+  <button class="tab-btn" data-tab="search">🔍 搜索</button>
+  <button class="tab-btn" data-tab="export">📤 导出</button>
+  <button class="tab-btn" data-tab="customize">🏷️ 自定义</button>
+  <button class="tab-btn" data-tab="timeline">🧭 时间轴</button>
+  <button class="tab-btn" data-tab="kanban">🗂 看板</button>
+</div>
+
+<!-- ══════════ MONITOR ══════════ -->
+<div class="tab-content active" id="tab-monitor">
+<div class="mon-grid">
+  <div class="status-row glass"><div class="dot" id="dot"></div><span class="status-text" id="statusText">启动中...</span></div>
+  <div class="stat-row">
+    <div class="stat-card glass"><div class="stat-val" id="count">0</div><div class="stat-label">已捕获</div></div>
+    <div class="stat-card glass"><div class="stat-val" id="timer">--</div><div class="stat-label">下次截屏</div></div>
+    <div class="stat-card glass"><div class="stat-val" id="totalLogs">0</div><div class="stat-label">总记录</div></div>
+    <div class="stat-card glass"><div class="stat-val" id="onlineTime">--</div><div class="stat-label">今日在线</div></div>
+  </div>
+  <div class="summ-row glass" id="summaryBar">
+    <span>今日</span>
+    <span class="summ-item"><span class="summ-dot ok"></span><span class="summ-val" id="sumOk">0</span> 成功</span>
+    <span class="summ-item"><span class="summ-dot err"></span><span class="summ-val" id="sumErr">0</span> 失败</span>
+    <span class="summ-item">⏱ <span class="summ-val" id="sumDur">-</span></span>
+  </div>
+  <div class="btn-row">
+    <button class="btn primary" id="btnToggle" data-click="toggle()">⏸ 暂停</button>
+    <button class="btn" id="btnCaptureNow" data-click="captureNow()">📷 立即截图</button>
+    <button class="btn" data-click="openDir()" title="打开截图目录">📨 打开截图文件夹</button>
+    <button class="btn" id="btnDiaryNow" data-click="manualDiaryNow()">📝 汇总今日</button>
+  </div>
+  <div class="sec-title">📸 最近截图</div>
+  <div class="preview-box glass" id="previewBox"><div class="placeholder">等待首次截图...</div></div>
+  <div class="analysis-panel glass" id="logAnalysisPanel">
+    <div class="csp-jcsb csp-mb4">
+      <span class="csp-desc12">🔍 分析详情</span>
+      <span data-click="closeLogAnalysis">✕</span>
+    </div>
+    <div id="logAnalysisContent"></div>
+  </div>
+  <div class="sec-title">📝 活动分析</div>
+  <div class="act-box glass dim" id="activity">等待首次分析...</div>
+  <div class="sec-title csp-jcsb">📋 运行日志 <span>点击查看截图</span> <button class="csp-btn-clear" data-click="clearLogs()">清除</button></div>
+  <div class="log-box glass" id="logBox"><div class="empty">等待首次采集...</div></div>
+  <div class="sec-title">📊 时段分布</div>
+  <div class="bar-chart glass" id="barChart"><div class="empty">采集数据后显示...</div></div>
+  <div class="sec-title">⚙️ 配置信息</div>
+  <div class="cfg-grid glass" id="cfgGrid"><div class="empty">加载中...</div></div>
+</div>
+</div>
+
+<!-- ══════════ DYNAMIC ══════════ -->
+<div class="tab-content" id="tab-dynamic">
+  <div class="sec-title">🔥 活动热力图 · 最近 28 小时（每格 10分钟，悬停看详情）</div>
+  <div class="hm-wrap">
+    <div class="hm-grid glass" id="heatmapGrid"></div>
+    <div class="hm-legend glass">
+      <span><i class="csp-bg-work"></i> 工作</span>
+      <span><i class="csp-bg-study"></i> 学习</span>
+      <span><i class="csp-bg-play"></i> 娱乐</span>
+      <span><i class="csp-bg-social"></i> 社交</span>
+      <span><i class="csp-bg-idle"></i> 未知</span>
+    </div>
+  </div>
+  <div class="csp-jcc">
+    <button class="btn" id="btnEarlierHeatmap" data-click="loadEarlierHeatmap">⏪ 查看更早</button>
+    <button class="btn" id="btnLatestHeatmap" data-click="resetHeatmapOffset">⏩ 回到最新</button>
+  </div>
+  <div class="hm-tip glass" id="hmTooltip"></div>
+  <div class="hm-overlay" id="hmOverlay" data-click="closeDetail"></div>
+  <div class="hm-detail glass" id="hmDetail">
+    <button class="hd-close" id="hdPin" title="固定面板，防止自动关闭" style="right:48px">📌 固定</button>
+    <button class="hd-close" data-click="closeDetailForce">✕</button>
+    <div class="hd-time" id="hdTime"></div>
+    <div class="hd-meta" id="hdMeta"></div>
+    <div class="hd-proj" id="hdProj"></div>
+    <div class="hd-cat" id="hdCat"></div>
+    <div class="hd-desc" id="hdDesc"></div>
+    <div><strong>💻 使用软件</strong><div class="hd-sw" id="hdSw"></div></div>
+  </div>
+
+  <div class="sec-title">🔍 筛选</div>
+  <div class="filter-bar glass">
+    <input class="filter-input" id="filterProject" placeholder="项目名称..." data-input="debouncedFilter()">
+    <input class="filter-input" id="filterSoftware" placeholder="软件名..." data-input="debouncedFilter()">
+    <input class="filter-input" id="filterTime" placeholder="时间 (如 14:30)..." data-input="debouncedFilter()">
+    <button class="btn" data-click="clearFilter">✕ 清除</button>
+  </div>
+
+  <div class="sec-title">📜 活动时间线</div>
+  <div class="timeline" id="timeline"><div class="empty">⏳ 等待汇总数据...</div></div>
+</div>
+
+<!-- ══════════ DIARY ══════════ -->
+<div class="tab-content" id="tab-diary">
+<div class="day-log-toggle">
+  <button class="btn day-log-toggle-btn active" id="dayLogModeDiary" data-click="switchDayLogMode:diary">📖 日记</button>
+  <button class="btn day-log-toggle-btn" id="dayLogModeDetail" data-click="switchDayLogMode:detail">📄 日志详情</button>
+  <button class="btn day-log-toggle-btn csp-btn-add" id="dayLogManualAddBtn" data-click="dayLogManualAdd" title="为当前选中日期手动补记一条活动">✍️ 记一笔</button>
+</div>
+<div class="day-log-detail glass" id="dayLogDetail"></div>
+<div class="diary-layout">
+  <div class="cal-wrap glass">
+    <div class="cal-hd">
+      <button data-click="calPrevMonth">◀</button>
+      <span class="cal-title" id="calTitle">2026年7月</span>
+      <button id="calGoTodayBtn" data-click="calGoToday">今天</button>
+      <button data-click="calNextMonth">▶</button>
+    </div>
+    <div class="cal-dow"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+    <div class="cal-grid" id="calGrid"></div>
+  </div>
+  <div class="diary-content glass" id="diaryContent">
+    <div class="empty">选择日期查看日记...</div>
+  </div>
+</div>
+</div>
+
+<!-- ══════════ DASHBOARD ══════════ -->
+<div class="tab-content" id="tab-dashboard">
+  <div class="dash-top">
+    <button class="period-btn active" data-click="setPeriod:day">📅 天</button>
+    <button class="period-btn" data-click="setPeriod:week">📆 周</button>
+    <button class="period-btn" data-click="setPeriod:month">🗓 月</button>
+    <input type="date" class="dash-date-input" id="dashDatePicker" data-change="onDashDateChange(this.value)" title="选择基准日期">
+    <button class="period-btn" data-click="loadDashboard">🔥 刷新</button>
+    <button class="period-btn" data-click="exportDashboardReport">📄 导出报告</button>
+    <button class="period-btn" id="dashCompareBtn" data-click="toggleDashboardCompare">⇄ 对比</button>
+    <select id="dashComparePeriodSel" class="dash-date-input" title="对比周期（对比紧邻的上一周期）" data-change="onDashComparePeriodChange(this.value)">
+      <option value="day">对比: 天</option>
+      <option value="week" selected>对比: 周</option>
+      <option value="month">对比: 月</option>
+    </select>
+    <span id="dashRangeLabel"></span>
+  </div>
+  <div class="dash-stats" id="dashStats"></div>
+  <!-- GitHub-style heatmap -->
+  <div class="sec-title csp-m12-4">🔥 84天活动热力图</div>
+  <div class="hm-cal-leg"><span><i class="csp-leg-l0"></i> 无</span><span><i class="csp-leg-l1"></i> 少</span><span><i class="csp-leg-l2"></i> 中</span><span><i class="csp-leg-l3"></i> 多</span><span><i class="csp-leg-l4"></i> 满</span></div>
+  <div class="hm-cal-wrap glass">
+    <div class="hm-cal-months" id="hmCalMonths"></div>
+    <div class="hm-cal" id="hmCal"></div>
+  </div>
+  <div class="charts-grid">
+    <div class="chart-card glass"><h3>🎯 活动类型分布</h3><div class="donut-wrap" id="donutChart"></div></div>
+    <div class="chart-card glass"><h3>💻 软件使用排行</h3><div class="rank-list" id="swRankChart"></div></div>
+    <div class="chart-card glass"><h3>📌 项目专注 (分钟)</h3><div class="rank-list" id="projRankChart"></div></div>
+    <div class="chart-card glass"><h3>⏱ 时段分布</h3><div class="hourly-bars" id="hourlyBars"></div></div>
+  </div>
+  <div class="sec-title csp-m12-4">💾 存储用量</div>
+  <div class="chart-card glass" id="storageStatsContent"><div class="empty">加载中...</div></div>
+</div>
+
+<!-- ══════════ QA ══════════ -->
+<div class="tab-content" id="tab-qa">
+  <div class="qa-wrap">
+    <div class="qa-msgs" id="qaMsgs">
+      <div class="qa-msg ai"><div class="qa-av"><img src="avatar_ai.png" alt="AI" data-fallback="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22%3E%3Crect width=%2232%22 height=%2232%22 fill=%22%23333%22 rx=%225%22/%3E%3Ctext x=%2216%22 y=%2220%22 text-anchor=%22middle%22 fill=%22%23fff%22 font-size=%2214%22 font-family=%22sans-serif%22%3EAI%3C/text%3E%3C/svg%3E"></div><div class="qa-bub">你好！我是活动记录助手。<br>基于你的屏幕截图、10分钟汇总和每日日记，我可以回答关于你过往活动的问题。<br><br>试试问我：<br>• 「昨天主要在做什么？」<br>• 「这周用了哪些软件？」<br>• 「最近有没有学习相关的活动？」</div></div>
+    </div>
+    <div class="csp-qa-row">
+      <button class="btn csp-btn-sm12 csp-wsnw" data-click="clearQA">🗑️ 清空对话</button>
+      <span class="csp-desc11 csp-f1 csp-tar">共 <span id="qaMsgCount">1</span> 条消息</span>
+    </div>
+    <div class="csp-qa-row-g6">
+      <input type="date" id="qaStartDate" class="dash-date-input" title="起始日期（留空则不限制）">
+      <span class="csp-desc12">~</span>
+      <input type="date" id="qaEndDate" class="dash-date-input" title="结束日期（留空则不限制）">
+      <span id="qaDateHint">📅 全部日期</span>
+    </div>
+    <div class="csp-frw4">
+      <button class="btn csp-btn-preset" data-click="setQADatePreset:today">📅 今天</button>
+      <button class="btn csp-btn-preset" data-click="setQADatePreset:yesterday">📅 昨天</button>
+      <button class="btn csp-btn-preset" data-click="setQADatePreset:thisWeek">📅 本周</button>
+      <button class="btn csp-btn-preset" data-click="setQADatePreset:thisMonth">📅 本月</button>
+    </div>
+    <div class="qa-row"><input class="qa-inp glass" id="qaInput" placeholder="输入问题，AI会搜索你的活动记录来回答..." data-key="if(event.key==='Enter')askQAWithDate()"><button class="qa-send" id="qaSendBtn" data-click="askQAWithDate">发送</button></div>
+  </div>
+</div>
+
+<!-- ══════════ SETTINGS ══════════ -->
+<div class="tab-content" id="tab-settings">
+  <div class="settings-wrap">
+    <div class="sec-title">🏢 AI 供应商</div>
+    <div class="settings-card glass">
+      <div class="set-row"><span class="set-lbl">当前供应商</span><span class="set-val" id="setCurrentProvider">加载中...</span></div>
+      <div class="set-row"><span class="set-lbl">切换为</span>
+        <select id="setProviderSelect" class="set-select"></select>
+      </div>
+      <div class="set-row csp-fc">
+        <span class="set-lbl">API Key</span>
+        <div class="csp-frw8">
+          <input id="setApiKeyInput" class="set-input" type="password" placeholder="输入新的 API Key..." spellcheck="false">
+          <button class="btn csp-btn-wsnw" id="setTestBtn" data-click="testConnectionOnly()">🔥 测试连接</button>
+          <button class="btn primary csp-btn-wsnw" id="setSaveBtn" data-click="saveSettingsTab">💾 保存</button>
+          <button class="btn csp-btn-wsnw" data-click="openSetupOverlay()">🔑 打开配置</button>
+        </div>
+        <div class="csp-desc11 csp-mt2">
+          💡 <a id="setKeyUrlLink" href="#" class="csp-link" data-click="openKeyUrl:setProviderSelect">前往供应商官网获取 API Key 和模型 ID</a>
+        </div>
+      </div>
+        <div class="custom-provider-fields" id="setCustomFields">
+          <span class="set-lbl csp-desc12">🔗 接口地址</span>
+          <input id="setCustomEndpoint" class="set-input" type="url" placeholder="https://your-api.com/v1/chat/completions" spellcheck="false" data-change="applyCustomEndpoint(this.value)">
+          <span class="set-lbl csp-desc12 csp-mt4">🧠 模型 ID</span>
+          <input id="setCustomModelId" class="set-input" type="text" placeholder="输入模型名，如 custom-vl-model" spellcheck="false" data-change="applyCustomModelId(this.value)">
+        </div>
+      <div class="set-status" id="setStatus"></div>
+    </div>
+
+    <div class="sec-title">🔌 BYO-LLM 供应商面板</div>
+    <div class="settings-card glass">
+      <div class="csp-desc11 csp-mb6">多供应商可配置：本地 Ollama / OpenAI 兼容端点 / 云端 GLM（内置）。按所选供应商自动切换分析引擎（Q&A / 自动整理 / 截图分析），默认仍是 GLM。API Key 加密存储，不明文落盘。</div>
+      <div id="llmProviderList" class="llm-provider-list"></div>
+      <div class="csp-hr-top">
+        <button class="btn csp-btn-sm11" data-click="llmProviderNew">➕ 新增供应商</button>
+        <span class="set-status" id="llmProviderListStatus"></span>
+      </div>
+
+      <div id="llmProviderForm" style="display:none" class="csp-hr-top">
+        <input id="llmProviderId" type="hidden">
+        <div class="set-row"><span class="set-lbl">名称</span>
+          <input id="llmProviderName" class="set-input" type="text" placeholder="如：本地 Ollama" spellcheck="false" maxlength="60">
+        </div>
+        <div class="set-row"><span class="set-lbl">类型</span>
+          <select id="llmProviderType" class="set-select" data-change="llmProviderTypeChanged(this.value)">
+            <option value="openai">☁️ OpenAI 兼容（云端）</option>
+            <option value="ollama">🖥️ Ollama（本地）</option>
+          </select>
+        </div>
+        <div class="set-row"><span class="set-lbl">接口地址</span>
+          <input id="llmProviderEndpoint" class="set-input" type="url" placeholder="https://.../v1/chat/completions 或 http://localhost:11434/v1" spellcheck="false" maxlength="500">
+        </div>
+        <div class="set-row"><span class="set-lbl">模型</span>
+          <input id="llmProviderModel" class="set-input" type="text" placeholder="如：gpt-4o / llama3" spellcheck="false" maxlength="200">
+        </div>
+        <div class="set-row"><span class="set-lbl">API Key</span>
+          <div class="csp-frw8">
+            <input id="llmProviderKey" class="set-input" type="password" placeholder="密钥加密存储" spellcheck="false">
+            <button class="btn csp-btn-wsnw" data-click="llmProviderTest">🔥 测试连接</button>
+          </div>
+          <div class="csp-desc11 csp-mt2" id="llmProviderKeyHint">云端需填 API Key；本地 Ollama 可留空（本机服务不校验）。</div>
+        </div>
+        <div class="set-row"><span class="set-lbl">设为默认</span>
+          <label class="csp-chk-row csp-pointer"><input id="llmProviderDefault" type="checkbox" checked></label>
+        </div>
+        <div class="set-row csp-hr-top">
+          <button class="btn primary csp-btn-wsnw" data-click="llmProviderSave">💾 保存供应商</button>
+          <button class="btn csp-btn-sm11" data-click="llmProviderCancel">取消</button>
+          <button class="btn csp-btn-sm11" id="llmProviderDeleteBtn" data-click="llmProviderDelete" style="display:none">🗑 删除</button>
+          <button class="btn csp-btn-sm11" id="llmProviderRemoveKeyBtn" data-click="llmProviderRemoveKey" style="display:none">🔑 清除 Key</button>
+        </div>
+        <div class="set-status" id="llmProviderFormStatus"></div>
+      </div>
+    </div>
+
+    <div class="sec-title">👁️ 视觉模型选择</div>
+    <div class="settings-card glass" id="visionModelsCard">
+      <div class="csp-desc12 csp-mb6">点击模型名即可选中，⬅ 为当前生效模型</div>
+      <div class="csp-fc" id="visionModelsList"></div>
+      <div class="csp-hr-top">
+        <div class="csp-fr6">
+          <span class="csp-desc11 csp-wsnw">✏️ 自定义</span>
+          <input id="customModelInput" class="set-input csp-f1" type="text" placeholder="输入模型 ID..." spellcheck="false" data-key="if(event.key==='Enter')applyCustomModel()">
+          <button class="btn csp-btn-sm11" data-click="applyCustomModel">应用</button>
+        </div>
+        <div class="set-status" id="modelStatus"></div>
+      </div>
+    </div>
+
+    <div class="sec-title">🎨 视觉定制</div>
+    <div class="settings-card glass">
+      <div class="set-range-row">
+        <span class="set-lbl csp-w70">🌗 界面主题</span>
+        <select id="themeSelect" class="set-select csp-mw66" data-change="applyTheme(this.value)">
+          <option value="dark">🌙 暗色（默认）</option>
+          <option value="light">☀️ 亮色</option>
+        </select>
+        <span class="set-range-val" id="themeVal">暗色</span>
+      </div>
+      <div class="set-range-row csp-mt8">
+        <span class="set-lbl csp-w70">🔤 字体大小</span>
+        <input type="range" id="fontSizeSlider" min="10" max="28" step="1" value="14" data-input="applyFontSize(this.value)">
+        <span class="set-range-val" id="fontSizeVal">14</span>
+      </div>
+      <div class="set-range-row csp-mt8">
+        <span class="set-lbl csp-w70">🎭 背景透明度</span>
+        <input type="range" id="bgOpacitySlider" min="5" max="90" step="5" value="35" data-input="applyBgOpacity(this.value)">
+        <span class="set-range-val" id="bgOpacityVal">35%</span>
+      </div>
+      <div class="set-range-row csp-mt8">
+        <span class="set-lbl csp-w70">🌈 背景颜色</span>
+        <input type="color" id="bgColorPicker" value="#080a12" data-input="applyBgColor(this.value)" class="set-color-input">
+        <span class="set-range-val" id="bgColorVal">#080a12</span>
+      </div>
+      <div class="set-range-row csp-mt8">
+        <span class="set-lbl csp-w70">✨ 闪光特效</span>
+        <input type="range" id="flashSlider" min="0" max="100" step="5" value="0" data-input="applyFlash(this.value)">
+        <span class="set-range-val" id="flashVal">关</span>
+      </div>
+      <div class="set-range-row csp-mt8">
+        <span class="set-lbl csp-w70">🌊 流动特效</span>
+        <input type="range" id="flowSlider" min="0" max="100" step="5" value="0" data-input="applyFlow(this.value)">
+        <span class="set-range-val" id="flowVal">关</span>
+      </div>
+    </div>
+
+    <div class="sec-title">ℹ️ 运行信息</div>
+    <div class="settings-card glass">
+      <div class="set-row"><span class="set-lbl">模型</span><span class="set-val" id="setModel">-</span></div>
+      <div class="set-row"><span class="set-lbl">应用版本</span><span class="set-val" id="setVersion">-</span></div>
+      <div class="set-row csp-fc8">
+        <div class="csp-jcsb-g12">
+          <span class="set-lbl csp-w70">截屏间隔</span>
+          <input type="range" id="intervalSlider" min="5" max="120" step="5" value="20" data-input="applyInterval(this.value)">
+          <input type="number" id="intervalInput" min="5" max="120" step="5" value="20" data-input="applyInterval(this.value)" class="csp-num-input">
+          <span class="set-range-val csp-rv" id="setInterval">20s</span>
+        </div>
+        <div class="csp-jcsb-g12 csp-mt6">
+          <span class="set-lbl csp-w70">汇总间隔</span>
+          <input type="range" id="summIntervalSlider" min="1" max="60" step="1" value="10" data-input="applySummInterval(this.value)" class="csp-range">
+          <input type="number" id="summIntervalInput" min="1" max="60" step="1" value="10" data-input="applySummInterval(this.value)" class="csp-num-input">
+          <span class="set-range-val csp-rv" id="setSummInterval">10min</span>
+        </div>
+        <div class="csp-jcsb-g12 csp-mt6">
+          <span class="set-lbl csp-w70">采集模式</span>
+          <select id="captureModeSelect" class="set-select csp-mw160" data-change="applyCaptureMode(this.value)">
+            <option value="timer" selected>定时(每20s)</option>
+            <option value="event">事件驱动(变化触发)</option>
+          </select>
+          <span class="set-range-val csp-rv" id="setCaptureModeHint">固定20s定时</span>
+        </div>
+        <div class="csp-jcsb-g12 csp-mt6">
+          <label class="privacy-switch-row">
+            <input type="checkbox" id="autoOrganizeLogToggle" data-change="applyAutoOrganizeLog(this.checked)">
+            <span class="privacy-switch-label">自动整理日志（每日10分钟小结）</span>
+          </label>
+          <span class="set-range-val csp-rv" id="setAutoOrganizeHint">开启</span>
+        </div>
+      </div>
+      <p class="csp-desc13 csp-mt6 csp-lh16">事件驱动模式（默认关）：检测到屏幕变化或输入活动时采集；空闲/静态屏跳过截图以降低 CPU 与存储占用，活动恢复后自动续拍，不影响既有定时模式与 JSON 存储格式。自动整理日志开关控制每日 10 分钟小结是否自动生成（默认开启，持久化重启恢复）。</p>
+      <div class="set-row"><span class="set-lbl">分辨率</span><span class="set-val" id="setScreen">-</span></div>
+      <div class="set-row"><span class="set-lbl">数据目录</span><span class="set-val" id="setDataDir">-</span></div>
+    </div>
+
+    <div class="sec-title">🔄 检查更新</div>
+    <div class="settings-card glass">
+      <p class="csp-desc13 csp-mb10 csp-lh16">启动时静默检查新版本，发现更新后可在线下载并重启安装；更新失败或未配置发布渠道时，可前往 GitHub Releases 手动下载。</p>
+      <div class="csp-fw10">
+        <button class="btn csp-btn-13" data-click="checkForUpdateNow">🔍 检查更新</button>
+        <button class="btn primary csp-btn-13 csp-hidden" id="updateDownloadBtn" data-click="downloadUpdateNow">⬇️ 下载更新</button>
+        <button class="btn primary csp-btn-13 csp-hidden" id="updateApplyBtn" data-click="applyUpdateNow">🚀 重启并安装</button>
+        <button class="btn csp-btn-sm12 csp-btn-accent csp-wsnw csp-hidden" id="updateManualBtn" data-click="openManualUpdate">🌐 前往 Releases 手动下载</button>
+      </div>
+      <div class="set-status" id="updateStatus">尚未检查更新</div>
+    </div>
+
+    <div class="sec-title">⏰ 时段设置</div>
+    <div class="settings-card glass">
+      <div class="set-range-row csp-mb8">
+        <span class="set-lbl csp-w70">🌅 活跃起始时</span>
+        <select id="activeHourStart" class="set-select csp-mw66" data-change="applyActiveHours()">
+          <option value="0">00:00</option>
+          <option value="1">01:00</option>
+          <option value="2">02:00</option>
+          <option value="3">03:00</option>
+          <option value="4">04:00</option>
+          <option value="5">05:00</option>
+          <option value="6" selected>06:00</option>
+          <option value="7">07:00</option>
+          <option value="8">08:00</option>
+          <option value="9">09:00</option>
+          <option value="10">10:00</option>
+          <option value="11">11:00</option>
+          <option value="12">12:00</option>
+          <option value="13">13:00</option>
+          <option value="14">14:00</option>
+          <option value="15">15:00</option>
+          <option value="16">16:00</option>
+          <option value="17">17:00</option>
+          <option value="18">18:00</option>
+          <option value="19">19:00</option>
+          <option value="20">20:00</option>
+          <option value="21">21:00</option>
+          <option value="22">22:00</option>
+          <option value="23">23:00</option>
+        </select>
+        <span class="csp-desc11">监控从该时段开始</span>
+      </div>
+      <div class="set-range-row csp-mb8">
+        <span class="set-lbl csp-w70">🌇 活跃结束时</span>
+        <select id="activeHourEnd" class="set-select csp-mw66" data-change="applyActiveHours()">
+          <option value="0">00:00</option>
+          <option value="1">01:00</option>
+          <option value="2">02:00</option>
+          <option value="3">03:00</option>
+          <option value="4">04:00</option>
+          <option value="5">05:00</option>
+          <option value="6">06:00</option>
+          <option value="7">07:00</option>
+          <option value="8">08:00</option>
+          <option value="9">09:00</option>
+          <option value="10">10:00</option>
+          <option value="11">11:00</option>
+          <option value="12">12:00</option>
+          <option value="13">13:00</option>
+          <option value="14">14:00</option>
+          <option value="15">15:00</option>
+          <option value="16">16:00</option>
+          <option value="17">17:00</option>
+          <option value="18">18:00</option>
+          <option value="19">19:00</option>
+          <option value="20">20:00</option>
+          <option value="21">21:00</option>
+          <option value="22">22:00</option>
+          <option value="23" selected>23:00</option>
+        </select>
+        <span class="csp-desc11">监控在该时段停止</span>
+      </div>
+      <div class="set-range-row csp-mb8">
+        <span class="csp-desc11">📒 日记归类固定使用 <b>08:00–22:00</b> 窗口，不受上方活跃开始/结束（监控时段）调整影响</span>
+      </div>
+      <div class="set-range-row">
+        <span class="set-lbl csp-w70">📝 日记生成间隔</span>
+        <select id="diaryIntervalSelect" class="set-select csp-mw100" data-change="applyDiaryInterval(this.value)">
+          <option value="30">30 分钟</option>
+          <option value="60" selected>1 小时（默认）</option>
+          <option value="120">2 小时</option>
+          <option value="240">4 小时</option>
+        </select>
+        <span class="csp-desc11">日记自动生成的检查间隔</span>
+      </div>
+      <div class="set-status" id="lifeRhythmStatus"></div>
+    </div>
+
+    <div class="sec-title">⚙️ 高级</div>
+    <div class="settings-card glass">
+      <div class="set-range-row csp-mb4">
+        <span class="set-lbl csp-w72">📨 API 超时</span>
+        <input type="range" id="glmApiAbortSlider" min="15" max="120" step="1" value="45" data-input="applyGlmApiAbort(this.value)" class="csp-range">
+        <span class="set-range-val csp-rv" id="setGlmApiAbort">45s</span>
+      </div>
+      <div class="csp-desc11-offset">截屏分析 API 请求超时（默认 45s）</div>
+      <div class="set-range-row csp-mb4">
+        <span class="set-lbl csp-w72">📨 汇总超时</span>
+        <input type="range" id="summAbortSlider" min="15" max="120" step="1" value="120" data-input="applySummAbort(this.value)" class="csp-range">
+        <span class="set-range-val csp-rv" id="setSummAbort">120s</span>
+      </div>
+      <div class="csp-desc11-offset-bot">汇总/日记生成 API 请求超时（默认 120s）</div>
+      <div class="set-range-row csp-hr-top-mb4">
+        <span class="set-lbl csp-w72">🖼 截图宽度</span>
+        <select id="maxWSelect" class="set-select csp-mw160" data-change="applyMaxW(this.value)">
+          <option value="720">720px</option>
+          <option value="1080">1080px</option>
+          <option value="1280" selected>1280px（默认）</option>
+          <option value="1920">1920px（原始）</option>
+        </select>
+        <span class="csp-desc11">截图分辨率宽度</span>
+      </div>
+      <div class="set-range-row csp-mb4">
+        <span class="set-lbl csp-w72">📋 日志条数</span>
+        <input type="number" id="maxLogsInput" class="set-input csp-short-num" value="40" min="10" max="200" data-change="applyMaxLogs(this.value)">
+        <span class="csp-desc11">内存保留日志数（10-200）</span>
+      </div>
+      <div class="set-range-row csp-hr-top-mb4">
+        <span class="set-lbl csp-w72">🗜 压缩级别</span>
+        <select id="compressLevelSelect" class="set-select csp-mw160" data-change="applyCompressLevel(this.value)">
+          <option value="1">1 (最快)</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+          <option value="6">6</option>
+          <option value="7">7</option>
+          <option value="8">8</option>
+          <option value="9" selected>9 (最小)</option>
+        </select>
+        <span class="csp-desc11">ZIP 压缩级别（1-9）</span>
+      </div>
+      <div class="set-range-row csp-hr-top-mb4">
+        <span class="set-lbl csp-w72">⏱ 初始延迟</span>
+        <input type="range" id="initialDelaySlider" min="0" max="30" step="1" value="3" data-input="applyInitialDelay(this.value)" class="csp-range">
+        <input type="number" id="initialDelayInput" min="0" max="30" step="1" value="3" data-input="applyInitialDelay(this.value)" class="csp-num-input">
+        <span class="set-range-val csp-rv" id="setInitialDelay">3s</span>
+      </div>
+      <div class="csp-desc11-offset-mid">启动后首次截图的等待时间（默认3s），设为0则不等待</div>
+      <div class="set-range-row csp-hr-top-mb4">
+        <label class="set-lbl csp-w72 csp-fr6 csp-pointer">
+          <input type="checkbox" id="allowLocalDevCb" data-change="applyAllowLocalDev()">
+          🌐 允许本地/私有IP端点
+        </label>
+        <span class="csp-desc11">绕过私有IP校验，允许localhost/10.x/192.168.x等端点</span>
+        <div class="csp-warn-red">&#x26A0; 安全警告：开启后允许连接本地/私有网络端点，请确保端点地址可信且仅限 HTTPS，勿在不受信网络中传输 API Key</div>
+      </div>
+    </div>
+
+    <div class="sec-title">🎨 外观设置</div>
+    <div class="settings-card glass">
+      <div class="set-row">
+        <span class="set-lbl">🖼️ 背景图片</span>
+        <div class="csp-frx">
+          <div class="app-preview" id="bgPreview"><img id="bgPreviewImg" src=""></div>
+          <button class="btn csp-btn-sm11" data-click="selectImage:bg">📁 选择</button>
+          <button class="btn csp-btn-sm11" data-click="resetImage:bg">↺ 默认</button>
+        </div>
+      </div>
+      <div class="set-row csp-bt-row">
+        <span class="set-lbl">🤖 AI 头像</span>
+        <div class="csp-frx">
+          <div class="av-preview" id="aiAvatarPreview"><img id="aiAvatarPreviewImg" src=""></div>
+          <button class="btn csp-btn-sm11" data-click="selectImage:ai">📁 选择</button>
+          <button class="btn csp-btn-sm11" data-click="resetImage:ai">↺ 默认</button>
+        </div>
+      </div>
+      <div class="set-row csp-bt-row">
+        <span class="set-lbl">👤 我的头像</span>
+        <div class="csp-frx">
+          <div class="av-preview" id="userAvatarPreview"><img id="userAvatarPreviewImg" src=""></div>
+          <button class="btn csp-btn-sm11" data-click="selectImage:user">📁 选择</button>
+          <button class="btn csp-btn-sm11" data-click="resetImage:user">↺ 默认</button>
+        </div>
+      </div>
+      <div class="set-status" id="appearanceStatus"></div>
+    </div>
+
+    <div class="sec-title">📂 数据目录</div>
+    <div class="settings-card glass">
+      <div class="set-row"><span class="set-lbl">当前数据目录</span><span class="set-val" id="setDataPathDisplay">-</span></div>
+      <div class="csp-fr8 csp-mt8">
+        <button class="btn csp-btn-12" data-click="selectDataDir">📁 更改目录</button>
+        <button class="btn csp-btn-12" data-click="resetDataDir">↺ 恢复默认</button>
+      </div>
+      <div class="set-status" id="dataDirStatus"></div>
+      <p class="csp-desc11 csp-mt6 csp-lh15">💡 更改后截图、汇总、日记将保存到新目录。<br>程序设置（API Key 等）仍保留在原位置。</p>
+    </div>
+
+    <div class="sec-title">📦 数据管理</div>
+    <div class="settings-card glass" id="dataMgmtCard">
+      <div class="csp-jcsb csp-mb8">
+        <span class="csp-desc13">选择日期操作数据</span>
+        <div class="csp-fr6">
+          <button class="btn csp-date-btn" data-click="selectAllDataDates">全选</button>
+          <button class="btn csp-date-btn" data-click="deselectAllDataDates">取消</button>
+        </div>
+      </div>
+      <input type="text" id="dataDateFilter" placeholder="🔍 搜索日期 (如 2026-07-20)..." data-input="applyDataDateFilter()">
+      <div id="dataDateGrid">
+        <span class="csp-desc12">⏳ 加载中...</span>
+      </div>
+      <!-- Thumbnail strip: inline preview for hovered/selected date -->
+      <div class="data-thumbstrip" id="dataThumbStrip">
+        <div class="data-thumbstrip-header">
+          <span id="dataThumbStripDate">📅 --</span>
+          <span id="dataThumbStripCount" class="csp-desc11"></span>
+          <span class="data-thumbstrip-close" id="dataThumbStripClose">✕</span>
+        </div>
+        <div class="data-thumbstrip-grid" id="dataThumbStripGrid"></div>
+      </div>
+      <div class="csp-frw8 csp-mt10">
+        <fieldset class="csp-fieldset">
+          <legend>📦 数据操作</legend>
+          <div class="csp-frw8">
+            <button class="btn csp-btn-sm12 csp-btn-work" id="btnCompressData" data-click="compressSelectedDates" title="将选中日期的截图压缩为 ZIP 归档">🗜️ 压缩截图</button>
+            <button class="btn csp-btn-sm12 csp-btn-danger" id="btnDeleteData" data-click="deleteSelectedScreenshots" title="删除选中日期的所有截图（不可恢复）">🗑️ 删除截图</button>
+            <select id="exportFormatSelect" title="导出文件格式">
+              <option value="zip">ZIP</option>
+              <option value="pdf">PDF 报告</option>
+              <option value="xlsx">XLSX (Excel)</option>
+              <option value="csv">CSV</option>
+              <option value="json">JSON</option>
+              <option value="images">图片 (PNG)</option>
+            </select>
+            <label id="includeScreenshotsLabel" class="csp-fr4 csp-wsnw">
+              <input type="checkbox" id="includeScreenshotsCheck" checked>
+              🖼 含缩略图
+            </label>
+            <label id="allScreenshotsLabel" class="csp-fr4 csp-wsnw" title="PDF 中嵌入全部截图缩略图（不限制数量，可能较大）">
+              <input type="checkbox" id="allScreenshotsCheck">
+              📚 全部缩略图
+            </label>
+            <button class="btn csp-btn-sm12 csp-btn-accent" id="btnExportData" data-click="exportSelectedDates" title="以所选格式导出选中日期的数据">📦 导出选中</button>
+            <span class="csp-fr6 csp-sep-left">
+              <button class="btn csp-btn-sm12 csp-btn-accent" data-click="exportSettings" title="将应用设置导出为 JSON 文件">📬 导出设置</button>
+              <button class="btn csp-btn-sm12 csp-btn-accent" data-click="importSettings" title="从 JSON 文件导入设置">📦 导入设置</button>
+            </span>
+          </div>
+          <div class="csp-action-row csp-mt6">
+            <span class="csp-json-label">🏷 导出前缀：</span>
+            <input type="text" id="exportPrefixInput" class="set-input csp-f1-f12" placeholder="默认: 生命进度" spellcheck="false" data-change="applyExportPrefix(this.value)">
+          </div>
+        </fieldset>
+        <fieldset class="csp-fieldset-wide">
+          <legend>📂 导入数据</legend>
+          <div class="csp-frw8 csp-mb6">
+            <span class="csp-desc11 csp-wsnw">合并策略:</span>
+            <select id="importStrategySelect" title="遇到同名文件时的处理方式">
+              <option value="skip">跳过重复（skip）</option>
+              <option value="overwrite">覆盖（overwrite）</option>
+              <option value="merge">合并（merge）</option>
+              <option value="incremental">增量 (SHA-256 去重)</option>
+            </select>
+            <span class="csp-desc11 csp-ml4">类型筛选:</span>
+            <label class="csp-fr4 csp-import-label" title="包含截图文件"><input type="checkbox" id="importFilterScreenshots" checked> 截图</label>
+            <label class="csp-fr4 csp-import-label" title="包含汇总数据"><input type="checkbox" id="importFilterSummaries" checked> 汇总</label>
+            <label class="csp-fr4 csp-import-label" title="包含日记数据"><input type="checkbox" id="importFilterDiaries" checked> 日记</label>
+          </div>
+          <div class="csp-frw8">
+            <span class="csp-desc11 csp-wsnw">日期范围:</span>
+            <input type="date" id="importDateStart" title="起始日期（留空不限制）">
+            <span class="csp-desc11">~</span>
+            <input type="date" id="importDateEnd" title="结束日期（留空不限制）">
+            <button class="btn csp-btn-sm12 csp-btn-accent" data-click="importDateData" title="从 ZIP 备份文件恢复数据到当前应用">📂 从 ZIP 恢复</button>
+            <button class="btn csp-btn-sm12 csp-btn-accent" data-click="previewImport" title="预览备份目录中待导入的文件列表及操作预览">👁 预览导入</button>
+            <button class="btn csp-btn-sm12 csp-btn-accent" data-click="importDateDataFromDir" title="从备份目录恢复截图、汇总和日记">📁 从备份目录恢复</button>
+          </div>
+          <div class="csp-frw8 csp-mt6">
+            <span class="csp-desc11 csp-wsnw">外部导入(P1):</span>
+            <button class="btn csp-btn-sm12 csp-btn-accent" data-click="importLogsOpen" title="从外部文件导入日志（JSON/Markdown/CSV/文本，自动探测格式）">📥 导入外部日志</button>
+            <button class="btn csp-btn-sm12 csp-btn-accent" data-click="importScreenshotsOpen" title="导入外部截图（按日期/小时分目录归档并触发扫描+小结）">🖼 导入截图</button>
+            <button class="btn csp-btn-sm12 csp-btn-accent" data-click="showImportFormats" title="查看支持的外部导入格式">📋 支持格式</button>
+            <button class="btn csp-btn-sm12 csp-btn-accent" data-click="exportJsonToday" title="导出今日完整 JSON（可与导入对称迁回）">📤 导出今日JSON</button>
+          </div>
+          <div class="csp-frw8 csp-mt6">
+            <span class="csp-desc11 csp-wsnw">区间JSON:</span>
+            <input type="date" id="exportJsonFrom" title="起始日期（留空默认选中/今天往前7天）">
+            <span class="csp-desc11">~</span>
+            <input type="date" id="exportJsonTo" title="结束日期（留空默认选中/今天）">
+            <button class="btn csp-btn-sm12 csp-btn-accent" data-click="exportJsonRangeNow" title="导出日期区间完整 JSON（可与导入对称迁回）">📤 导出区间JSON</button>
+          </div>
+        </fieldset>
+      </div>
+      <div class="csp-action-row">
+        <span class="csp-json-label">📄 原始 JSON：</span>
+        <button class="btn csp-btn-sm12 csp-btn-accent" data-click="viewRawData:all">查看原始数据</button>
+        <button class="btn csp-btn-sm12 csp-btn-accent" data-click="viewRawData:summary">查看汇总 JSON</button>
+        <button class="btn csp-btn-sm12 csp-btn-work" data-click="editData:summary">✏️ 编辑汇总</button>
+        <button class="btn csp-btn-sm12 csp-btn-accent" data-click="viewRawData:diary">查看日记 JSON</button>
+        <button class="btn csp-btn-sm12 csp-btn-work" data-click="editData:diary">✏️ 编辑日记</button>
+        <button class="btn csp-btn-sm12 csp-btn-warn" data-click="verifyDataIntegrity">🔍 验证数据完整性</button>
+        <button class="btn csp-btn-sm12 csp-btn-work" data-click="repairDataIntegrity">🔧 修复数据</button>
+        <button class="btn csp-btn-sm12 csp-btn-accent" data-click="viewRawData:hourly">🕐 查看小时数据</button>
+        <button class="btn csp-btn-sm12 csp-btn-accent" data-click="viewRawData:records">📄 查看记录 JSON</button>
+        <button class="btn csp-btn-sm12 csp-btn-work" data-click="openDataThumbnails">🖼 截图缩略图</button>
+      </div>
+      <div class="csp-action-row">
+        <span class="csp-json-label">🔍 全文搜索：</span>
+        <input type="text" id="dataSearchInput" placeholder="搜索汇总/日记内容（输入关键字按 Enter）..." data-key="if(event.key==='Enter')searchDataContent()">
+        <button class="btn csp-btn-sm12 csp-btn-accent csp-wsnw" data-click="searchDataContent">搜索</button>
+      </div>
+      <div id="dataSearchResults" class="csp-mt6 csp-lh16"></div>
+      <div class="csp-action-row csp-mt6" id="dataBrowserRow">
+        <span class="csp-json-label">📊 数据浏览器：</span>
+        <input type="date" id="dataBrowserDate" class="dash-date-input">
+        <button class="btn csp-btn-sm12 csp-btn-accent" data-click="loadDataBrowser">📊 加载浏览</button>
+        <span class="csp-desc12 csp-wsnw" id="dataBrowserStatus">选择日期后点击加载</span>
+      </div>
+      <div id="dataBrowserContainer">
+        <div class="csp-frw8">
+          <div class="csp-db-pane">
+            <div class="csp-db-label">🖼️ 截图</div>
+            <div id="dataBrowserScreenshots"></div>
+          </div>
+          <div class="csp-db-pane">
+            <div class="csp-db-label">📋 汇总</div>
+            <div id="dataBrowserSummaries"></div>
+          </div>
+          <div class="csp-db-pane">
+            <div class="csp-db-label">📖 日记</div>
+            <div id="dataBrowserDiary"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sec-title csp-m0 csp-storage-title">💾 存储用量</div><div id="storageStatsMgmt"></div>
+      <div class="set-status" id="dataMgmtStatus"></div>
+      <div class="export-progress-bar-container" id="exportProgressContainer">
+        <div class="export-progress-bar-track">
+          <div class="export-progress-bar-fill" id="exportProgressFill"></div>
+        </div>
+        <span class="export-progress-label" id="exportProgressLabel">0%</span>
+        <button type="button" id="exportCancelBtn" class="btn csp-btn-danger">✕ 取消导出</button>
+      </div>
+      <div class="sec-title csp-mt10">📅 定时导出</div>
+      <div class="set-row csp-fww csp-g8">
+        <span class="set-lbl csp-w70">启用定时导出</span>
+        <select id="exportScheduleSelect" class="set-select csp-mw100" data-change="saveExportSchedule(this.value)">
+          <option value="none">关闭</option>
+          <option value="daily">每日</option>
+          <option value="weekly">每周</option>
+        </select>
+        <span class="set-lbl csp-w70">导出格式</span>
+        <select id="exportScheduleFormat" class="set-select csp-mw100" data-change="saveExportScheduleFormat(this.value)">
+          <option value="xlsx">XLSX</option>
+          <option value="csv">CSV</option>
+          <option value="json">JSON</option>
+          <option value="pdf">PDF 报告</option>
+          <option value="zip">ZIP 归档</option>
+        </select>
+        <input type="time" id="exportScheduleTime" class="set-select set-select-time" value="02:00" data-change="saveExportScheduleTime(this.value)">
+        <span class="csp-desc11">设置后在指定时间自动导出当日数据</span>
+      </div>
+      <div id="exportScheduleStatus" class="set-status"></div>
+    </div>
+
+    <div class="sec-title">💾 数据备份</div>
+    <div class="settings-card glass">
+      <div class="set-row csp-fww">
+        <span class="set-lbl">📁 备份目录</span>
+        <span class="set-val" id="backupDirDisplay">未设置</span>
+        <button class="btn csp-btn-sm11 csp-wsnw" data-click="selectBackupDir">设置目录</button>
+      </div>
+      <div class="set-row csp-fww csp-mt8 csp-g8">
+        <span class="set-lbl">📅 计划备份</span>
+        <select id="backupScheduleSelect" class="set-select csp-mw160" data-change="setBackupSchedule(this.value)">
+          <option value="none">不开启</option>
+          <option value="daily">每日</option>
+          <option value="weekly">每周</option>
+        </select>
+        <input type="time" id="backupScheduleTime" value="02:00" data-change="setBackupTime(this.value)">
+        <span class="csp-desc11">设置后每小时检查一次，在指定时间自动增量备份</span>
+      </div>
+      <div class="set-row csp-fww csp-mt8 csp-g8">
+        <span class="set-lbl">⏰ 下次备份</span>
+        <span id="nextBackupTime" class="set-val">未设置</span>
+      </div>
+      <div class="set-row csp-fww csp-mt8 csp-g8">
+        <span class="set-lbl csp-mw70">🗑 保留天数</span>
+        <input type="number" id="backupRetentionDays" class="set-input csp-short-num" value="0" min="0" max="365" data-change="setBackupRetention(this.value)">
+        <span class="csp-desc12">天前的备份将被清理（0=不自动清理）</span>
+      </div>
+      <div class="set-row csp-fww csp-mt8 csp-g8">
+        <label class="set-lbl csp-mw70 csp-chk-row">
+          <input type="checkbox" id="backupEncryptCheck" data-change="setBackupEncrypt(this.checked)">
+          🔐 备份加密
+        </label>
+        <span class="csp-desc11">启用后备份文件将使用 AES-256 加密</span>
+      </div>
+      <div class="set-row csp-fww csp-mt8 csp-g8">
+        <button class="btn csp-btn-sm11 csp-btn-accent csp-wsnw" data-click="exportRecoveryKey">🔑 导出恢复密钥</button>
+        <button class="btn csp-btn-sm11 csp-btn-accent csp-wsnw" data-click="importRecoveryKey">🔑 导入恢复密钥</button>
+        <span class="csp-desc11">导出/导入 AES-256 备份加密恢复密钥，密钥丢失后将无法解密加密备份</span>
+      </div>
+      <div class="csp-hr-top csp-mt8 csp-fc">
+        <label class="csp-fr4 csp-wsnw csp-pointer" title="勾选后，更改数据目录时自动将旧目录中的截图、汇总、日记复制到新目录">
+          <input type="checkbox" id="migrateOnDirChange">
+          📦 变更目录时同时迁移旧数据
+        </label>
+        <div class="csp-desc11 csp-ml6">勾选后点击「更改目录」，确认新目录后自动复制旧数据到新位置</div>
+      </div>
+      <div class="csp-hr-top">
+        <div class="sec-title csp-m0 csp-title-sm">☁️ 云备份</div>
+        <div class="set-row csp-fww">
+          <label class="set-lbl csp-mw70 csp-chk-row">
+            <input type="checkbox" id="cloudBackupEnabled" data-change="setCloudBackupEndpoint()">
+            ☁️ 启用云备份
+          </label>
+          <span class="csp-desc11">启用后备份 ZIP 自动上传到预签名 URL</span>
+        </div>
+        <div class="set-row csp-mt6 csp-fww">
+          <span class="set-lbl csp-mw70">🔗 上传端点 URL</span>
+          <input type="url" id="cloudBackupEndpoint" class="set-input csp-f1-f12" placeholder="https://your-bucket.s3.amazonaws.com/..." spellcheck="false" data-change="setCloudBackupEndpoint()">
+        </div>
+        <div class="set-status" id="cloudBackupStatus"></div>
+      </div>
+      <div class="set-range-row csp-hr-top">
+        <span class="set-lbl csp-mw70">⏱ 备份轮询间隔</span>
+        <input type="number" id="backupPollIntervalInput" class="set-input csp-short-num" value="60" min="1" max="1440" data-change="applyBackupPollInterval(this.value)">
+        <span class="csp-desc12">分钟（默认60分钟，备份计划检查间隔）</span>
+      </div>
+      <div class="csp-hr-top">
+        <div class="set-row csp-fww csp-mt4 csp-g8">
+          <span class="set-lbl">🚫 排除模式</span>
+          <input type="text" id="backupExcludePatterns" class="set-input csp-f1-f12" placeholder="*.tmp, temp*, *.log" spellcheck="false" data-change="setBackupExcludePatterns(this.value)">
+          <button class="btn csp-btn-sm11 csp-btn-accent" data-click="saveBackupExcludePatterns">保存</button>
+        </div>
+        <div class="csp-desc11 csp-ml4">逗号分隔的 glob 模式，匹配的文件/目录将被排除在备份之外（例如：*.tmp, temp*, *.log）</div>
+      </div>
+      <div class="csp-fw10">
+        <button class="btn primary csp-btn-13" data-click="backupNow:false">💾 立即全量备份</button>
+        <button class="btn csp-btn-13" data-click="backupNow:true">💾 增量备份</button>
+        <button class="btn csp-btn-sm12 csp-btn-accent csp-wsnw" data-click="backupNow:standalone">📦 导出为单文件 ZIP 备份</button>
+        <button class="btn csp-btn-sm12 csp-btn-accent" data-click="restoreEncryptedBackup">🔓 从加密备份恢复</button>
+      </div>
+      <div class="csp-frw8 csp-mt6">
+        <button class="btn csp-btn-sm11 csp-btn-accent csp-wsnw" data-click="checkBackupSizeSettings">📊 备份大小</button>
+        <button class="btn csp-btn-sm11 csp-btn-accent csp-wsnw" data-click="estimateBackupSize">📐 估算备份大小</button>
+        <button class="btn csp-btn-sm11 csp-btn-accent csp-wsnw" data-click="checkBackupIntegritySettings">🔍 验证备份完整性</button>
+      </div>
+      <div class="set-status" id="backupStatus"></div>
+      <div class="csp-hr-top">
+        <div class="csp-jcsb csp-mb6">
+          <span class="sec-title csp-m0 csp-title-sm">🔄 恢复点列表</span>
+          <button class="btn csp-btn-sm11 csp-btn-accent" data-click="loadRestorePoints">刷新</button>
+        </div>
+        <div id="restorePointsList">尚未设置备份目录，请先设置</div>
+      </div>
+      <div class="csp-hr-top">
+        <div class="csp-jcsb csp-mb6">
+          <span class="sec-title csp-m0 csp-title-sm">📦 预恢复快照</span>
+          <button class="btn csp-btn-sm11 csp-btn-accent" data-click="loadImportSnapshots">刷新</button>
+        </div>
+        <div id="snapshotRestoreList">导入操作前会自动创建数据快照，可用于回滚还原导入前的数据状态。</div>
+      </div>
+      <div class="csp-hr-top">
+        <div class="sec-title csp-m0 csp-mb4">📋 最近备份记录</div>
+        <div id="backupInfoDisplay">无备份记录</div>
+      </div>
+      <div class="csp-hr-top">
+        <div class="sec-title csp-m0 csp-mb4">📤 最近导出记录</div>
+        <div id="exportInfoDisplay">无导出记录</div>
+      </div>
+    </div>
+
+    <div class="sec-title">🧹 自动清理</div>
+    <div class="settings-card glass">
+      <p class="csp-desc13 csp-mb10 csp-lh16">截图累积过多占用磁盘空间，自动清理可定期整理旧截图（每天约4320张PNG）</p>
+      <div class="set-row csp-fww">
+        <span class="set-lbl csp-mw70">保留天数</span>
+        <input type="number" id="cleanupRetentionDays" class="set-input csp-short-num" value="30" min="1" max="365" data-change="saveCleanupPolicy()">
+        <span class="csp-desc12">天前的截图将被处理</span>
+      </div>
+      <div class="set-row csp-mt8 csp-fww">
+        <span class="set-lbl csp-mw70">保留策略</span>
+        <select id="cleanupStrategy" class="set-select csp-mw160" data-change="saveCleanupPolicy()">
+          <option value="delete">超过阈值自动删除</option>
+          <option value="compress">超过阈值自动压缩</option>
+        </select>
+        <span class="csp-desc11">压缩为 ZIP 后删除原 PNG</span>
+      </div>
+      <div class="set-row csp-mt8 csp-fww">
+        <span class="set-lbl csp-mw70">执行时间</span>
+        <select id="cleanupSchedule" class="set-select csp-mw160" data-change="toggleCleanupTimeInput(this.value)">
+          <option value="startup">应用启动时</option>
+          <option value="daily">每天指定时间</option>
+        </select>
+        <input type="time" id="cleanupTimeInput" value="02:00" data-change="applyCleanupTime(this.value)">
+      </div>
+      <div class="set-range-row csp-hr-top">
+        <span class="set-lbl csp-mw70">⏱ 清理轮询间隔</span>
+        <input type="number" id="cleanupPollIntervalInput" class="set-input csp-short-num" value="1" min="1" max="60" data-change="applyCleanupPollInterval(this.value)">
+        <span class="csp-desc12">分钟（默认1分钟，清理定时检查间隔）</span>
+      </div>
+      <div class="csp-fw12">
+        <button class="btn primary csp-btn-13" data-click="saveCleanupPolicy">💾 保存清理策略</button>
+        <button class="btn csp-btn-13 csp-btn-warn" data-click="applyCleanupNow">🚀 立即执行清理</button>
+      </div>
+      <div class="set-status" id="cleanupStatus"></div>
+    </div>
+
+    <div class="sec-title">⚠️ 危险操作</div>
+    <div class="settings-card glass csp-accent-card">
+      <p class="csp-desc13 csp-mb10 csp-lh16">清除所有本地数据（截图、汇总、日记、设置）</p>
+      <button class="btn csp-btn-danger" data-click="clearAllData">🗑️ 清除全部数据</button>
+      <div class="set-status" id="setClearStatus"></div>
+    </div>
+
+    <div class="sec-title">🔐 安全审计日志</div>
+    <div class="settings-card glass">
+      <p class="csp-desc12 csp-mb8 csp-lh15">记录最近 100 条敏感配置变更（供应商切换、端点修改、本地开发模式等），仅在内存中保留。</p>
+      <div class="csp-fr8 csp-mb8">
+        <button class="btn csp-btn-12" data-click="loadAuditLog">刷新日志</button>
+        <span class="csp-desc11" id="auditLogCount"></span>
+      </div>
+      <div id="auditLogContainer">
+        <span class="csp-tdim">点击「刷新日志」加载审计记录</span>
+      </div>
+      <div class="set-status" id="auditLogStatus"></div>
+    </div>
+  </div>
+</div>
+<div class="tab-content" id="tab-gallery">
+  <div class="gallery-top">
+    <div class="gallery-date-bar" id="galleryDateBar">
+      <button class="btn" data-click="galleryNavDate:-1" title="前一天">◀</button>
+      <input type="date" class="dash-date-input" id="galleryDatePicker" data-change="loadGallery(this.value)">
+      <button class="btn" data-click="galleryNavDate:1" title="后一天">▶</button>
+      <button class="btn csp-btn-12" data-click="galleryToday">今天</button>
+      <button class="btn csp-btn-12 csp-btn-danger csp-gallery-del" id="galleryDeleteAllDate" data-click="galleryDeleteAllDate" title="删除当前日期的所有截图">🗑 删除当日全部截图</button>
+      <span class="csp-desc12" id="galleryCount"></span>
+    </div>
+    <div class="gallery-mode-bar">
+      <button class="btn csp-btn-sm11" id="galleryModeToggle" data-click="switchGalleryMode">📅 多日</button>
+      <span class="csp-desc12" id="galleryMultiInfo"></span>
+    </div>
+    <div class="gallery-multi-bar" id="galleryMultiDateBar">
+      <input type="date" class="dash-date-input" id="galleryMultiStartDate">
+      <span class="csp-desc12">~</span>
+      <input type="date" class="dash-date-input" id="galleryMultiEndDate">
+      <button class="btn csp-btn-12" data-click="loadMultiDayGallery">📥 加载</button>
+      <span class="csp-desc12" id="galleryMultiDateCount"></span>
+    </div>
+  </div>
+  <div class="gallery-filter-bar">
+    <input class="filter-input" id="gallerySearchInput" placeholder="搜索截图（按文件名/时间，如 14:30）..." data-input="applyGalleryFilter()">
+    <span class="csp-desc12 csp-wsnw" id="galleryFilterCount"></span>
+    <button class="btn csp-btn-sm11 csp-fs0" data-click="clearGalleryFilter">✕ 清除</button>
+  </div>
+  <div class="gallery-batch-bar" id="galleryBatchBar">
+    <label class="csp-fr4 csp-wsnw csp-chk-gallery">
+      <input type="checkbox" id="gallerySelectAll" data-change="toggleAllGalleryItems()"> 全选
+    </label>
+    <span class="csp-desc12 csp-wsnw csp-fw6 csp-tbody" id="gallerySelectedCount">已选 0 张</span>
+    <button class="btn csp-btn-sm12 csp-btn-accent" data-click="batchExportSelected">📦 导出选中</button>
+    <button class="btn csp-btn-sm12 csp-btn-danger" data-click="batchDeleteSelected">🗑️ 删除选中</button>
+    <button class="btn csp-btn-sm12 csp-btn-accent2" id="galleryCompareBatchBtn" data-click="galleryCompareSelected">&#x21D4; 对比选中</button>
+    <span class="csp-f1"></span>
+    <button class="btn csp-btn-sm11 csp-tdim" data-click="clearGallerySelection">✕ 取消选择</button>
+  </div>
+  <div class="gallery-grid" id="galleryGrid">
+    <div class="placeholder">选择日期查看截图画廊...</div>
+  </div>
+</div>
+
+<!-- ══════════ STATS ══════════ -->
+<div class="tab-content" id="tab-stats">
+  <div class="stats-wrap">
+    <div class="stats-toolbar">
+      <button class="btn primary" data-click="renderStatsNow">📊 统计当前日</button>
+      <button class="btn" data-click="renderWeekly">📆 本周周报</button>
+      <button class="btn" data-click="generateWeeklyLetter">✉️ 生成 AI 周回顾</button>
+      <button class="btn" data-click="compareTodayYesterday">⇄ 今日 vs 昨日</button>
+      <input type="date" id="statsDatePicker" class="dash-date-input" data-change="renderStats(this.value)" title="选择统计日期">
+      <span class="csp-desc12 csp-wsnw" id="statsDayLabel"></span>
+      <button class="btn" data-click="renderYearHeatmap">🗓 年度热力图</button>
+      <input type="number" id="yearHeatmapYear" class="dash-date-input" value="2026" min="2000" max="2100" data-change="renderYearHeatmap(this.value)" title="选择年份" style="width:84px">
+    </div>
+    <div class="csp-desc11 csp-mb8" id="statsStatus"></div>
+    <div id="statsContent"><div class="empty">📊 统计面板 — 在日记中选择日期，或点击上方按钮</div></div>
+    <!-- ══════════ 多维统计 (P2) — 组合过滤 + 命名视图 + 按过滤导出快照 ══════════ -->
+    <div class="stats-md glass" id="statsMdBox">
+      <div class="stats-md-hd">
+        <span class="stats-sec-title" style="margin:0">🧩 多维统计</span>
+        <span class="csp-desc12 csp-tdim" id="statsMdStatus"></span>
+        <button class="btn csp-btn-sm11 csp-mla" id="statsMdToggleBtn" data-click="statsMdToggle" title="收起/展开">▾</button>
+      </div>
+      <div class="stats-md-body" id="statsMdBody">
+        <div class="stats-md-tb">
+          <label class="kanban-label" for="statsMdViewSelect">视图</label>
+          <select class="kanban-select" id="statsMdViewSelect" data-change="statsMdApplyView"><option value="">（未保存）</option></select>
+          <button class="btn csp-btn-sm11" data-click="statsMdSaveViewPrompt" title="把当前分组/范围/过滤组合保存为命名视图">💾 保存视图</button>
+          <button class="btn csp-btn-sm11 csp-btn-danger" data-click="statsMdDeleteView" title="删除当前视图（再点一次确认）">🗑 删除</button>
+        </div>
+        <div class="stats-md-tb">
+          <label class="kanban-label" for="statsMdGroupBy">分组</label>
+          <select class="kanban-select" id="statsMdGroupBy" data-change="statsMdRender">
+            <option value="day">按天</option>
+            <option value="week">按周</option>
+            <option value="month">按月</option>
+            <option value="project">按项目</option>
+            <option value="category">按分类</option>
+            <option value="tag">按标签</option>
+          </select>
+          <label class="kanban-label" for="statsMdRange">范围</label>
+          <select class="kanban-select" id="statsMdRange" data-change="statsMdChangeRange">
+            <option value="7">近7天</option>
+            <option value="30" selected>近30天</option>
+            <option value="90">近90天</option>
+            <option value="custom">自定义</option>
+          </select>
+          <input type="date" class="dash-date-input" id="statsMdFrom" data-change="statsMdCustomDateChanged" disabled>
+          <span class="csp-desc12 csp-tdim">~</span>
+          <input type="date" class="dash-date-input" id="statsMdTo" data-change="statsMdCustomDateChanged" disabled>
+          <span class="csp-desc12 csp-tdim" id="statsMdRangeLabel"></span>
+        </div>
+        <div class="stats-md-tb">
+          <input class="kanban-input" id="statsMdFilterProject" placeholder="项目" data-input="statsMdRenderDebounced()">
+          <input class="kanban-input" id="statsMdFilterCategory" placeholder="分类" data-input="statsMdRenderDebounced()">
+          <input class="kanban-input" id="statsMdFilterTag" placeholder="标签" data-input="statsMdRenderDebounced()">
+          <input class="kanban-input" id="statsMdFilterText" placeholder="关键词" data-input="statsMdRenderDebounced()">
+          <button class="btn csp-btn-sm11" data-click="statsMdClearFilter" title="清除过滤">✕</button>
+          <button class="btn csp-btn-sm11 csp-btn-accent" data-click="statsMdRender" title="按当前分组/范围/过滤条件统计">🔍 统计</button>
+          <button class="btn csp-btn-sm11 csp-btn-work" id="statsMdExportBtn" data-click="statsMdExportSnapshot" title="按当前过滤条件导出快照（stats.json / manifest.json / summary.md）">📦 导出快照</button>
+        </div>
+        <div id="statsMdContent"><div class="empty">选择分组与范围，点击「统计」生成多维报表</div></div>
+      </div>
+    </div>
+    <div id="yearHeatmapBox" class="year-heatmap-box" style="display:none">
+      <div class="year-heatmap-hd">
+        <span class="stats-sec-title" id="yearHeatmapTitle" style="margin:0">🗓 年度活动热力图</span>
+        <button class="year-heatmap-close" data-click="closeYearHeatmap" title="收起">✕</button>
+      </div>
+      <div class="year-heatmap-scroll"><canvas id="yearHeatmapCanvas"></canvas></div>
+      <div id="yearHeatmapLegend" class="year-heatmap-legend"></div>
+      <div class="csp-desc11 csp-mt8" style="color:var(--dim)">悬停查看当日强度，点击格子钻取当日统计详情。</div>
+    </div>
+    <div id="yearHeatmapTip" class="hm-tip"></div>
+    <div id="weeklyLetterBox" class="weekly-letter-box"></div>
+  </div>
+</div>
+
+<!-- ══════════ SEARCH ══════════ -->
+<div class="tab-content" id="tab-search">
+  <div class="search-wrap">
+    <div class="csp-frw8 csp-mb8">
+      <input type="text" id="searchInput" class="filter-input" placeholder="搜索日记 / 日志 / 汇总内容（回车或点击搜索）..." data-key="if(event.key==='Enter')doSearch()" spellcheck="false">
+      <button class="btn primary" data-click="doSearch">🔍 搜索</button>
+      <button class="btn" data-click="buildSearchIndex">🔄 重建索引</button>
+    </div>
+    <div class="csp-frw8 csp-mb8">
+      <input type="text" id="searchTagInput" class="filter-input" placeholder="按标签精确过滤（如：工作）..." data-key="if(event.key==='Enter')doTagSearch()" spellcheck="false">
+      <button class="btn" data-click="doTagSearch"># 标签过滤</button>
+    </div>
+    <div class="csp-desc11 csp-mb8" id="searchStatus"></div>
+    <div class="search-results" id="searchResults"><div class="empty">输入关键字开始搜索（点击结果跳转到对应日期日志详情）</div></div>
+  </div>
+</div>
+
+<!-- ══════════ EXPORT ══════════ -->
+<div class="tab-content" id="tab-export">
+  <div class="export-wrap">
+    <div class="sec-title">📤 导出工具</div>
+    <div class="csp-frw8 csp-mb8">
+      <button class="btn primary" data-click="exportTodayMD">📄 导出今日 MD</button>
+      <button class="btn" data-click="exportTodayFull">📦 导出今日完整(含截图)</button>
+      <button class="btn" data-click="exportThisWeek">📆 导出本周</button>
+      <button class="btn" data-click="exportTodayHTML">🖨 生成 HTML(可打印PDF)</button>
+      <button class="btn" data-click="exportTodayLogseq">📓 导出今日到 Logseq</button>
+      <button class="btn" data-click="exportThisWeekLogseq">📒 导出本周到 Logseq</button>
+    </div>
+    <div class="csp-desc11 csp-mb8"><span id="exportDayLabel"></span>导出完成后可打开所在文件夹</div>
+    <div class="csp-desc11 csp-mb8" id="exportStatus"></div>
+    <div class="export-result" id="exportResult"><div class="empty">选择导出方式...</div></div>
+  </div>
+</div>
+
+<!-- ══════════ CUSTOMIZE ══════════ -->
+<div class="tab-content" id="tab-customize">
+  <div class="customize-wrap">
+    <div class="sec-title">🏷️ 项目别名（raw → canonical）</div>
+    <div class="cust-card glass">
+      <div class="cust-addbar">
+        <input type="text" id="custAliasRaw" class="cust-input" placeholder="原始项目名..." spellcheck="false">
+        <span class="csp-desc12">→</span>
+        <input type="text" id="custAliasCanon" class="cust-input" placeholder="规范化名称..." spellcheck="false">
+        <button class="btn primary csp-btn-sm12" data-click="custAddAlias">➕ 添加</button>
+      </div>
+      <div class="cust-list" id="custAliasBox"><div class="empty">⏳ 加载中...</div></div>
+    </div>
+
+    <div class="sec-title">🗂️ 分类覆盖（项目 → 分类）</div>
+    <div class="cust-card glass">
+      <div class="cust-addbar">
+        <input type="text" id="custCatProject" class="cust-input" placeholder="项目名..." spellcheck="false">
+        <span class="csp-desc12">→</span>
+        <input type="text" id="custCatValue" class="cust-input" placeholder="分类（如：工作/学习/娱乐...）" spellcheck="false">
+        <button class="btn primary csp-btn-sm12" data-click="custAddCategory">➕ 添加</button>
+      </div>
+      <div class="cust-list" id="custCatBox"><div class="empty">⏳ 加载中...</div></div>
+    </div>
+
+    <div class="sec-title">📅 日标签（tags + notes）</div>
+    <div class="cust-card glass">
+      <div class="cust-addbar">
+        <input type="date" id="custDayDate" class="dash-date-input" data-change="custLoadDayTags(this.value)">
+        <button class="btn csp-btn-sm12" data-click="custLoadDayTagsNow">📥 载入</button>
+        <span class="csp-desc12" id="custDayStatus"></span>
+      </div>
+      <div class="csp-fc csp-mt8">
+        <span class="set-lbl csp-desc12">🏷 标签（逗号分隔）</span>
+        <input type="text" id="custDayTags" class="cust-input" placeholder="如：复习, 健身, 深度学习..." spellcheck="false">
+        <span class="set-lbl csp-desc12 csp-mt6">📝 备注</span>
+        <textarea id="custDayNotes" class="cust-textarea" placeholder="当日备注..."></textarea>
+        <div class="csp-frw8 csp-mt8">
+          <button class="btn primary csp-btn-sm12" data-click="custSaveTags">💾 保存日标签</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec-title">🎯 目标追踪</div>
+    <div class="cust-card glass">
+      <div class="cust-addbar">
+        <input type="text" id="goalName" class="cust-input" placeholder="目标名（如：健身）..." spellcheck="false">
+        <select id="goalScope" class="set-select csp-mw100" title="目标范围类型">
+          <option value="category">分类</option>
+          <option value="project">项目</option>
+        </select>
+        <input type="text" id="goalKey" class="cust-input" placeholder="分类或项目名..." spellcheck="false">
+        <input type="number" id="goalTarget" class="cust-input csp-short-num" placeholder="分钟" min="1">
+        <button class="btn primary csp-btn-sm12" data-click="goalAdd">➕ 添加</button>
+      </div>
+      <div class="cust-list" id="goalListBox"><div class="empty">⏳ 加载中...</div></div>
+      <div class="csp-hr-top csp-mt8">
+        <div class="csp-frw8 csp-mb6">
+          <input type="date" id="goalProgressDate" class="dash-date-input" data-change="goalLoadProgress(this.value)" title="选择日期查看目标进度">
+          <button class="btn csp-btn-sm12" data-click="goalLoadProgressNow">📥 载入进度</button>
+          <span class="csp-desc12" id="goalProgressStatus"></span>
+        </div>
+        <div id="goalProgressBox"><div class="empty">选择日期载入目标进度...</div></div>
+      </div>
+      <div class="goal-chart-wrap">
+        <div class="goal-chart-hd">
+          <span class="goal-chart-title">📈 近 30 天目标达成曲线</span>
+          <select id="goalChartSelect" class="set-select csp-mw100" data-change="goalChartLoad()" title="选择目标查看达成曲线"></select>
+          <button class="btn csp-btn-sm12" data-click="goalChartLoadNow">🔄 刷新曲线</button>
+          <span class="csp-desc12" id="goalChartStatus"></span>
+        </div>
+        <div class="goal-chart-canvas-wrap">
+          <canvas id="goalChartCanvas" width="760" height="260"></canvas>
+          <div class="goal-chart-empty" id="goalChartEmpty">暂无目标，添加目标后查看达成曲线</div>
+        </div>
+        <div class="goal-chart-legend" id="goalChartLegend"></div>
+        <div class="goal-chart-hint" id="goalChartHint"></div>
+      </div>
+    </div>
+
+    <div class="sec-title">🔒 隐私</div>
+    <div class="cust-card glass" id="privacyCard">
+      <div class="csp-desc12 csp-mb6">遮蔽导出 / AI 回顾中的敏感信息（手机号、邮箱、IP 等）</div>
+      <div id="privacyBox"><div class="empty">⏳ 加载中...</div></div>
+    </div>
+
+    <div class="sec-title">🧩 Pipes 轻量插件</div>
+    <div class="cust-card glass">
+      <div class="csp-desc12 csp-mb6">JSON 定义 AI agent（日报/周报/会议摘要），复用 GLM 管线自动生成，输出到 user-custom/pipes/out/</div>
+      <div class="cust-addbar">
+        <input type="text" id="pipesNameEl" class="cust-input" placeholder="管道名（如：每日日报）..." spellcheck="false" style="max-width:150px">
+        <select id="pipesScheduleEl" class="set-select csp-mw100" title="触发计划">
+          <option value="manual">手动</option>
+          <option value="daily">每日</option>
+          <option value="weekly">每周</option>
+        </select>
+        <select id="pipesTargetEl" class="set-select csp-mw100" title="默认数据范围">
+          <option value="today">今天</option>
+          <option value="yesterday">昨天</option>
+          <option value="week">近7天</option>
+          <option value="day">指定日期</option>
+        </select>
+        <input type="date" id="pipesDateEl" class="dash-date-input" title="运行指定日期的单日数据（会议摘要用）">
+        <button class="btn primary csp-btn-sm12" data-click="pipesSave">➕ 新建/保存</button>
+      </div>
+      <div class="csp-mt6">
+        <span class="set-lbl csp-desc12">📝 Prompt（给 GLM 的生成指令）</span>
+        <textarea id="pipesPromptEl" class="cust-textarea" rows="3" placeholder="如：你是一位生活助理，基于以下活动汇总生成一份简洁的中文日报…"></textarea>
+      </div>
+      <div class="csp-desc11 csp-tdim csp-mt4">点击「▶ 运行」即生成；若选了上方日期则用该日单日数据（会议摘要场景）。</div>
+      <div class="cust-list" id="pipesBox"><div class="empty">⏳ 加载中...</div></div>
+      <div class="csp-desc11 csp-mt4" id="pipesResult"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ TIMELINE ══════════ -->
+<div class="tab-content" id="tab-timeline">
+  <div class="tl-wrap">
+    <div class="sec-title">🗓 全部日期时间轴</div>
+    <div class="tl-glass glass" id="tlList"><div class="empty">⏳ 加载中...</div></div>
+    <div class="sec-title">📅 历史上的今天</div>
+    <div class="tl-glass glass" id="tlOnThisDay"><div class="empty">加载中...</div></div>
+  </div>
+</div>
+
+<!-- ══════════ KANBAN (P2) — 同一 JSON 纯前端投影，零存储迁移 ══════════ -->
+<div class="tab-content" id="tab-kanban">
+  <div class="kanban-wrap">
+    <div class="kanban-toolbar glass">
+      <div class="kanban-tb-row">
+        <span class="kanban-label">模板</span>
+        <div class="kanban-tpl-row" id="kanbanTplRow"></div>
+        <span class="kanban-sep"></span>
+        <label class="kanban-label" for="kanbanViewSelect">视图</label>
+        <select class="kanban-select" id="kanbanViewSelect" data-change="kanbanApplyView"></select>
+        <button class="btn csp-btn-sm11" data-click="kanbanSaveViewPrompt" title="把当前分组/排序/过滤组合保存为命名视图">💾 保存视图</button>
+        <button class="btn csp-btn-sm11 csp-btn-danger" data-click="kanbanDeleteViewNow" title="删除当前视图">🗑 删除</button>
+        <span class="kanban-status" id="kanbanStatus"></span>
+        <button class="btn csp-btn-sm11 csp-mla" data-click="kanbanRefresh" title="重新拉取数据">🔄 刷新</button>
+      </div>
+      <div class="kanban-tb-row">
+        <label class="kanban-label" for="kanbanGroupBy">分组</label>
+        <select class="kanban-select" id="kanbanGroupBy" data-change="kanbanChangeGroup"></select>
+        <label class="kanban-label" for="kanbanSortBy">排序</label>
+        <select class="kanban-select" id="kanbanSortBy" data-change="kanbanChangeSort"></select>
+        <label class="kanban-label" for="kanbanRange">范围</label>
+        <select class="kanban-select" id="kanbanRange" data-change="kanbanChangeRange"></select>
+        <span class="kanban-sep"></span>
+        <input class="kanban-input" id="kanbanFilterProject" placeholder="项目" data-input="kanbanFilterTyped()">
+        <input class="kanban-input" id="kanbanFilterCategory" placeholder="分类" data-input="kanbanFilterTyped()">
+        <input class="kanban-input" id="kanbanFilterTag" placeholder="标签" data-input="kanbanFilterTyped()">
+        <input class="kanban-input" id="kanbanFilterText" placeholder="关键词" data-input="kanbanFilterTyped()">
+        <button class="btn csp-btn-sm11" data-click="kanbanClearFilter" title="清除过滤">✕</button>
+      </div>
+    </div>
+    <div class="kanban-board glass" id="kanbanBoard"><div class="empty">⏳ 加载中...</div></div>
+  </div>
+</div>
+
+<!-- Gallery Lightbox -->
+<div class="gallery-overlay" id="galleryOverlay" data-overlay="closeGalleryViewer">
+  <div class="gallery-viewer" id="galleryViewer">
+    <div class="gallery-viewer-topbar">
+      <button class="gallery-compare-btn" id="galleryCompareBtn" data-click="toggleGalleryCompare" title="切换并排对比模式"></button>
+      <button class="btn csp-gallery-btn csp-mla csp-mr6" data-click="showGalleryAnalysis">📝 查看分析</button>
+      <button class="btn csp-gallery-btn csp-mr6" data-click="openGalleryInExplorer">📁 打开所在文件夹</button>
+      <button class="btn csp-gallery-btn csp-mr6" data-click="copyGalleryPath">📋 复制路径</button>
+      <button class="btn csp-gallery-btn csp-btn-danger csp-mr6" data-click="deleteCurrentGalleryItem">🗑️ 删除当前</button>
+      <button class="gallery-viewer-close" data-click="closeGalleryViewer">&#x2715;</button>
+    </div>
+    <!-- Single View -->
+    <div class="gallery-single-view" id="gallerySingleView">
+      <button class="gallery-viewer-nav gallery-viewer-prev" data-click="galleryNav:-1" title="上一张">&#x25C0;</button>
+      <div class="gallery-img-wrap">
+        <img id="galleryViewerImg" src="" alt="截图全尺寸">
+      </div>
+      <button class="gallery-viewer-nav gallery-viewer-next" data-click="galleryNav:1" title="下一张">&#x25B6;</button>
+    </div>
+    <!-- Split Compare View -->
+    <div class="gallery-compare-view" id="galleryCompareView">
+      <button class="gallery-viewer-nav gallery-viewer-prev" data-click="galleryCompareNav:-1" title="上一对">&#x25C0;</button>
+      <div class="gallery-compare-pane">
+        <span class="gallery-compare-label" id="galleryCompareLabelL">左</span>
+        <img id="galleryCompareImgL" src="" alt="左图">
+      </div>
+      <div class="gallery-compare-divider"></div>
+      <div class="gallery-compare-pane">
+        <span class="gallery-compare-label" id="galleryCompareLabelR">右</span>
+        <img id="galleryCompareImgR" src="" alt="右图">
+      </div>
+      <button class="gallery-viewer-nav gallery-viewer-next" data-click="galleryCompareNav:1" title="下一对">&#x25B6;</button>
+    </div>
+    <div class="gallery-viewer-info" id="galleryViewerInfo"></div>
+  </div>
+</div><!-- ══ Setup Overlay ══ -->
+<div class="setup-overlay" id="setupOverlay" data-overlay="skipSetup">
+  <div class="setup-modal glass">
+    <div class="csp-jcsb-g12 csp-mb18">
+      <span class="csp-icon34">🔑</span>
+      <div>
+        <h2 class="csp-setup-h2">首次配置</h2>
+        <p class="csp-setup-p">选择 AI 供应商并输入 API Key</p>
+      </div>
+      <button class="csp-close-btn" data-click="skipSetup" title="关闭">×</button>
+    </div>
+    <label class="csp-label">🏢 AI 供应商</label>
+    <select id="providerSelect" class="setup-select" ></select>
+    <div id="setupVisionRef">
+      <div class="csp-desc11 csp-mb6">👁️ 视觉模型（点击选择）</div>
+      <div id="setupVisionList"></div>
+    </div>
+    <label class="csp-label-mt12">🔑 API Key</label>
+    <input id="apiKeyInput" class="setup-input" type="password" placeholder="粘贴 API Key..." autofocus spellcheck="false" />
+    <div class="custom-provider-fields" id="setupCustomFields">
+      <label class="csp-label-mt12">🔗 接口地址</label>
+      <input id="setupCustomEndpoint" class="setup-input" type="url" placeholder="https://your-api.com/v1/chat/completions" spellcheck="false" />
+      <label class="csp-label-mt10">🧠 模型 ID（选填）</label>
+      <input id="setupCustomModelId" class="setup-input" type="text" placeholder="如 custom-vl-model" spellcheck="false" />
+    </div>
+    <div class="setup-status" id="setupStatus"></div>
+    <div class="csp-fr8 csp-mt14">
+      <button class="btn primary csp-btn-primary-lg" id="setupBtn" data-click="saveApiKey">确认并启动</button>
+      <button class="btn csp-skip-btn" data-click="skipSetup">稍后设置</button>
+    </div>
+    <div class="setup-hint">
+      💡 没有 Key？<a id="keyUrlLink" href="javascript:void(0)" data-click="openKeyUrl:providerSelect">前往供应商官网注册获取</a><br>
+      <span class="csp-op6">🔒 Key 仅保存在本地，不会上传</span>
+    </div>
+  </div>
+</div>
+
+<script src="node_modules/dompurify/dist/purify.min.js" integrity="sha384-piCcpDdJ7qVeK4Tv8Z6Hpcr3ZBIgP16TxQTPVfsLFdZ5uDgwc3Y8Ho7oUnqf12qu" crossorigin="anonymous"></script>
+<script src="renderer.js" integrity="sha384-UAIX2bYcmsXFkCWOC/c7Tk7B+++Q/0/RYCm8ZRpHy+2B5X5V5M4n9zGkapueAGGD" crossorigin="anonymous"></script>
+
+<!-- Raw Data Viewer Modal -->
+<div class="rawdata-overlay" id="rawDataOverlay" data-overlay="closeRawData">
+  <div class="rawdata-modal glass">
+    <div class="rawdata-header">
+      <span id="rawDataTitle">原始数据</span>
+      <div class="csp-fr8">
+        <button class="btn csp-btn-sm11 csp-btn-accent" id="rawDataViewToggle" data-click="toggleRawDataView">📊 表格</button>
+        <button class="btn csp-btn-sm11 csp-btn-danger" id="rawDataDeleteBtn" data-click="deleteRawDataDiary">🗑️ 删除该日记</button>
+        <button class="btn csp-btn-sm11 csp-btn-work" id="rawDataSaveBtn" data-click="saveEditedData">💾 保存</button>
+        <button class="csp-close-x" data-click="closeRawData">✕</button>
+      </div>
+    </div>
+    <pre class="rawdata-pre" id="rawDataContent"></pre>
+    <div class="rawdata-table-wrap" id="rawDataTableWrap">
+      <table class="rawdata-table" id="rawDataTable">
+        <thead id="rawDataTableHead"></thead>
+        <tbody id="rawDataTableBody"></tbody>
+      </table>
+    </div>
+    <textarea class="rawdata-edit" id="rawDataEditArea"></textarea>
+  </div>
+</div>
+<!-- 跨设备恢复 overlay 已移除（dead UI）：功能统一在「设置 → 数据备份 → 从加密备份恢复」(restoreEncryptedBackup) 提供 -->
+
+<!-- Toast notification container -->
+<div id="toastContainer" class="toast-container"></div>
+
+<!-- Screenshot Preview Overlay for Data Management -->
+<div class="scpreview-overlay" id="scPreviewOverlay" data-overlay="closeScPreview">
+  <div class="scpreview-modal glass">
+    <div class="scpreview-header">
+      <span id="scPreviewTitle">🖼️ 截图预览</span>
+      <button class="csp-close-x" data-click="closeScPreview">✕</button>
+    </div>
+    <div class="scpreview-date" id="scPreviewDate"></div>
+    <div class="scpreview-grid" id="scPreviewGrid">
+      <div class="empty csp-empty-pad">选择日期查看截图...</div>
+    </div>
+  </div>
+</div>
+
+<!-- Kanban save-view prompt (P2): Electron renderer 无 window.prompt，用轻量 overlay 取名 -->
+<div class="kanban-prompt" id="kanbanPrompt" data-overlay="kanbanPromptClose">
+  <div class="kanban-prompt-box glass">
+    <div class="csp-jcsb-g12 csp-mb10">
+      <span class="csp-icon34">📋</span>
+      <div>
+        <h3 class="csp-setup-h2">保存看板视图</h3>
+        <p class="csp-setup-p">输入视图名称，当前分组/排序/过滤组合将一并保存</p>
+      </div>
+      <button class="csp-close-btn" data-click="kanbanPromptClose" title="关闭">×</button>
+    </div>
+    <input id="kanbanPromptInput" class="setup-input" placeholder="视图名称..." spellcheck="false" data-key="if(event.key==='Enter')kanbanPromptConfirm()" />
+    <div class="csp-fr8 csp-mt14">
+      <button class="btn primary csp-btn-primary-lg" data-click="kanbanPromptConfirm">保存</button>
+      <button class="btn csp-skip-btn" data-click="kanbanPromptClose">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- Multi-dimensional stats save-view prompt (P2): 复用 kanbanPrompt 样式，独立 overlay 取名 -->
+<div class="kanban-prompt" id="statsMdPrompt" data-overlay="statsMdPromptClose">
+  <div class="kanban-prompt-box glass">
+    <div class="csp-jcsb-g12 csp-mb10">
+      <span class="csp-icon34">🧩</span>
+      <div>
+        <h3 class="csp-setup-h2">保存多维统计视图</h3>
+        <p class="csp-setup-p">输入视图名称，当前分组/范围/过滤组合将一并保存</p>
+      </div>
+      <button class="csp-close-btn" data-click="statsMdPromptClose" title="关闭">×</button>
+    </div>
+    <input id="statsMdPromptInput" class="setup-input" placeholder="视图名称..." spellcheck="false" data-key="if(event.key==='Enter')statsMdPromptConfirm()" />
+    <div class="csp-fr8 csp-mt14">
+      <button class="btn primary csp-btn-primary-lg" data-click="statsMdPromptConfirm">保存</button>
+      <button class="btn csp-skip-btn" data-click="statsMdPromptClose">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- Diary JSON raw-view multi-date delete prompt: Electron 无 window.prompt，复用 kanbanPrompt 样式输入 YYYY-MM-DD -->
+<div class="kanban-prompt" id="diaryDeletePrompt" data-overlay="diaryDeletePromptClose">
+  <div class="kanban-prompt-box glass">
+    <div class="csp-jcsb-g12 csp-mb10">
+      <span class="csp-icon34">🗑️</span>
+      <div>
+        <h3 class="csp-setup-h2">删除指定日期日记</h3>
+        <p class="csp-setup-p" id="diaryDeletePromptHint">当前「日记 JSON」视图含多个日期日记</p>
+      </div>
+      <button class="csp-close-btn" data-click="diaryDeletePromptClose" title="关闭">×</button>
+    </div>
+    <input id="diaryDeletePromptInput" class="setup-input" placeholder="YYYY-MM-DD..." spellcheck="false" data-key="if(event.key==='Enter')diaryDeletePromptConfirm()" />
+    <div class="csp-fr8 csp-mt14">
+      <button class="btn primary csp-btn-primary-lg" data-click="diaryDeletePromptConfirm">删除</button>
+      <button class="btn csp-skip-btn" data-click="diaryDeletePromptClose">取消</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
