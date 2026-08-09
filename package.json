@@ -45,11 +45,28 @@
       }
     ],
     "files": [
-      "**/*",
-      "!screenshots/**",
-      "!summaries/**",
-      "!diaries/**",
-      "!audit/**"
+      "main.js",
+      "renderer.js",
+      "renderer.html",
+      "renderer.css",
+      "preload.js",
+      "config.js",
+      "glm.js",
+      "engine.js",
+      "services/**/*",
+      "scripts/**/*",
+      "vendor/**/*",
+      "README.md",
+      "README_zh.md",
+      "CHANGELOG.md",
+      "CHANGELOG_zh.md",
+      "LICENSE",
+      "logo.png",
+      "package.json",
+      "!dist/**",
+      "!out_v*/**",
+      "!temp/**",
+      "!node_modules/.cache/**"
     ],
     "win": {
       "target": "nsis",
