@@ -8,3 +8,6 @@ node_modules/
 /dist/
 temp/
 data/
+
+# 内部验收报告（本地留档，不进开源仓库）
+docs/open-source-acceptance-report-*.md

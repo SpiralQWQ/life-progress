@@ -153,11 +153,11 @@ life-progress/
     ├── engine.js            (62L)    Service barrel export
     ├── preload.js           (312L)   IPC security bridge (200-command whitelist)
     ├── renderer.html        (1468L)  Frontend UI + tabs
-    ├── renderer.css         (1422L)  Frontend styles
+    ├── renderer.css         (1434L)  Frontend styles
     ├── renderer/            (5 + features/12)  Frontend logic modules by domain
     ├── handlers/            (31)     IPC handler modules (factory + ctx-injected, thin routing)
     ├── scripts/             (11)     Verify / audit scripts (npm test)
-    └── services/            (33 + export/13)
+    └── services/            (35 + export/14)
         ├── summary.js + summary-data.js + summary-diary.js
         ├── analytics.js + analytics-dimensions.js + analytics-focus.js
         ├── export/ (csv / pdf / xlsx / zip / json-day / json-export / logseq / manual-notes / packages / renderers / snapshot / estimate)

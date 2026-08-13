@@ -153,11 +153,11 @@ life-progress/
     ├── engine.js            (62L)    服务桶导出
     ├── preload.js           (312L)   IPC 安全桥接 (200 命令白名单)
     ├── renderer.html        (1468L)  前端 UI + 标签页
-    ├── renderer.css         (1422L)  前端样式
+    ├── renderer.css         (1434L)  前端样式
     ├── renderer/            (5 + features/12)  前端逻辑模块（按业务域）
     ├── handlers/            (31)     IPC handler 模块（工厂 + ctx 注入，薄路由）
     ├── scripts/             (11)     校验/审计脚本 (npm test)
-    └── services/            (33 + export/13)
+    └── services/            (35 + export/14)
         ├── summary.js + summary-data.js + summary-diary.js
         ├── analytics.js + analytics-dimensions.js + analytics-focus.js
         ├── export/ (csv / pdf / xlsx / zip / json-day / json-export / logseq / manual-notes / packages / renderers / snapshot / estimate)
