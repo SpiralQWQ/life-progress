@@ -25,6 +25,25 @@
 
 ---
 
+## Table of Contents
+
+- [What It Does](#what-it-does)
+- [First Launch](#first-launch)
+- [Architecture](#architecture)
+- [Quick Start](#quick-start)
+- [Earlier Features (v1.2.3 and earlier)](#earlier-features-v123-and-earlier)
+- [Configuration](#configuration)
+- [7-Category Classification](#7-category-classification)
+- [Key Features](#key-features)
+- [IPC API](#ipc-api-200-commands-whitelist-in-srcpreloadjs)
+- [Security](#security)
+- [Known Issues](#known-issues)
+- [FAQ](#faq)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [Related Files](#related-files)
+- [License](#license)
+
 ## 💛 Support / Tip
 
 If this project has helped you in any way, you're welcome to buy me a coffee. It's completely voluntary — the project stays free and open-source regardless. For an independent developer, every small token of appreciation matters.
@@ -333,6 +352,34 @@ Providers are selected at runtime via the setup overlay; config.js dynamically s
 ## Contributing
 
 Contributions are welcome — bug reports, feature ideas, and pull requests all help. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and adhere to our [Code of Conduct](CODE_OF_CONDUCT.md) before submitting.
+
+## FAQ
+
+**Q: Where is my data stored?**
+A: Everything lives under the app's `data/` directory (screenshots, summaries, diaries). Source code stays in `src/`. You can change the data root from Settings → Data Management.
+
+**Q: Do you see my screen?**
+A: No. Analysis happens through the cloud AI provider you choose (GLM or Qwen). You own the API key; screenshots are sent only to that provider for analysis, and the privacy-exclusion lists let you mask processes, keywords, and PII before anything leaves your machine.
+
+**Q: Which AI provider do I need?**
+A: Either GLM (Zhipu AI) or Qwen (Alibaba Cloud) — you need your own API key from the provider's console. Custom OpenAI-compatible endpoints are also supported.
+
+**Q: Does it work offline?**
+A: Core capture and storage work offline, but AI analysis needs network access to your chosen provider. Optional offline OCR (PaddleOCR via ONNX) can transcribe text without a network call.
+
+**Q: How do I back up my data?**
+A: Settings → Backup & Restore offers scheduled + encrypted backups, restore points, rollback snapshots, and cloud backup.
+
+**Q: Is my API key safe?**
+A: It's stored in the OS-protected app-data directory, never hardcoded, and stripped from packaged exports.
+
+## Roadmap
+
+- **Streaming Q&A** — real-time responses instead of the current 10–20s round trips
+- **More platforms** — macOS / Linux builds
+- **More languages** — UI localization beyond 中文 / English
+- **Plugin ecosystem** — richer Pipes plugins and third-party integrations
+- **Fully offline analysis** — local vision models for completely network-free use
 
 ## Related Files
 

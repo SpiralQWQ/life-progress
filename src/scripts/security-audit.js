@@ -21,7 +21,8 @@ const { execSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
-const ROOT = path.resolve(__dirname, '..');
+// 脚本位于 src/scripts/，项目根 = __dirname/../..
+const ROOT = path.resolve(__dirname, '..', '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf-8'));
 
 function runAudit(args = [], opts = {}) {
