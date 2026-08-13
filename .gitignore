@@ -5,6 +5,6 @@ audit/
 =*
 audit-config.jsonl
 node_modules/
-dist/
+/dist/
 temp/
 data/
