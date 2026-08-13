@@ -1,5 +1,5 @@
 ﻿<p align="center">
-  <img src="logo.png" alt="生命进度" width="64">
+  <img src="assets/logo.png" alt="生命进度" width="64">
 </p>
 
 <p align="center">
@@ -7,8 +7,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/版本-4.4.4-blue" alt="Version">
-  <img src="https://img.shields.io/badge/electron-28.3.3-47848f" alt="Electron">
+  <img src="https://img.shields.io/github/stars/SpiralQWQ/life-progress" alt="GitHub stars">
+  <img src="https://img.shields.io/badge/版本-4.5.1-blue" alt="Version">
+  <img src="https://img.shields.io/badge/electron-43.0.0-47848f" alt="Electron">
   <img src="https://img.shields.io/badge/AI-GLM_%2B_Qwen-8b5cf6" alt="AI">
   <img src="https://img.shields.io/badge/平台-Windows-lightgrey" alt="Platform">
   <img src="https://img.shields.io/badge/许可-AGPL%203.0%20%7C%20商业-blue" alt="license">
@@ -68,6 +69,13 @@
 | ⏰ **定时导出** | 每日/每周自动导出（XLSX/CSV/JSON/PDF/ZIP/HTML/MD/Logseq） |
 | 🔑 **恢复密钥** | AES-256 备份加密恢复密钥导出/导入 |
 
+## 首次启动
+
+1. **选择 AI 供应商** — GLM（智谱）或 Qwen（阿里百炼）
+2. **填入 API Key** — 从供应商控制台复制粘贴
+3. **测试连接** — 保存前自动验证 API 可用
+4. **选择视觉模型** — 从可点击列表选择（或输入自定义模型 ID）
+
 ## 架构
 
 ```
@@ -114,58 +122,44 @@ L5 (问答):  3 轮 Agentic 关键词搜索 → AI 回答
 ### 模块结构
 
 ```
-ScreenshotAnalyzer/
-├── config.js              (2191L) 双供应商配置 + 动态 getter + 自定义供应商
-├── glm.js                 (275L)  AI API 客户端 (GLM/Qwen)
-├── engine.js              (62L)  服务桶导出
-├── main.js                (9951L) Electron 主进程 (200 IPC + 托盘 + 定时器 + 加密 + 调度)
-├── preload.js             (312L)  IPC 安全桥接 (200 命令白名单)
-├── renderer.html          (1378L) 前端 UI + CSS + 13 标签页
-├── renderer.js            (11360L) 前端逻辑 + 视觉自定义 + 数据管理
-└── services/
-    ├── helpers.js         (832L)  NDJSON I/O + 日期工具
-    ├── summary.js         (1309L) 10min 汇总 + 日记 (7 分类)
-    ├── analytics.js       (1235L) 看板聚合
-    ├── export.js          (1636L) 导出 (JSON/ZIP/CSV/XLSX/PDF/图片, 加密感知)
-    ├── importer.js        (978L)  外部导入 + 迁移
-    ├── search.js          (604L)  全文搜索
-    ├── dirEncrypt.js      (475L)  目录级 AES-GCM 加密
-    ├── pipes.js           (387L)  轻量插件 Agent
-    ├── kanban.js          (369L)  看板视图
-    ├── updater.js         (358L)  自动更新
-    ├── qa.js              (302L)  Agentic 问答引擎
-    ├── providers.js       (244L)  BYO-LLM 供应商抽象
-    ├── privacy.js         (208L)  隐私排除列表
-    ├── tags.js            (296L)  自由标签
-    ├── goals.js           (300L)  目标达成曲线
-    ├── offline-ocr.js     (577L)  离线 OCR (PaddleOCR→ONNX WASM)
-    ├── statviews.js       (140L)  多维统计
-    ├── manual.js          (159L)  手动采集
-    ├── captureMode.js     (84L)   采集模式
-    ├── customize.js       (270L)  视觉自定义
-    ├── sections.js        (97L)   区块管理
-    ├── theme.js           (32L)   亮/暗主题
-    └── date-utils-shared.js (106L) 共享日期工具
+life-progress/
+├── assets/                    应用图标 / 赞赏二维码 / logo
+├── data/                      运行时数据 (screenshots/summaries/diaries/log-details)，与源码分离
+├── vendor/xlsx                内置 xlsx（表格导出）
+└── src/
+    ├── main.js              (3860L)  Electron 主进程 (IPC + 托盘 + 定时器 + 调度)
+    ├── main-state.js        (161L)   共享运行时状态（唯一真源）
+    ├── config.js            (1071L)  配置：供应商/常量/getter（审计/端点/指纹已拆到 services）
+    ├── glm.js               (275L)   AI API 客户端 (GLM/Qwen)
+    ├── engine.js            (62L)    服务桶导出
+    ├── preload.js           (312L)   IPC 安全桥接 (200 命令白名单)
+    ├── renderer.html        (1468L)  前端 UI + 标签页
+    ├── renderer.css         (1422L)  前端样式
+    ├── renderer/            (5 + features/12)  前端逻辑模块（按业务域）
+    ├── handlers/            (31)     IPC handler 模块（工厂 + ctx 注入，薄路由）
+    ├── scripts/             (11)     校验/审计脚本 (npm test)
+    └── services/            (33 + export/13)
+        ├── summary.js + summary-data.js + summary-diary.js
+        ├── analytics.js + analytics-dimensions.js + analytics-focus.js
+        ├── export/ (csv / pdf / xlsx / zip / json-day / json-export / logseq / manual-notes / packages / renderers / snapshot / estimate)
+        ├── backup.js / audit.js / endpoint.js / fingerprint.js (P3/P5 拆分域)
+        ├── importer.js / search.js / dir-encrypt.js / pipes.js / kanban.js
+        ├── updater.js / qa.js / providers.js / privacy.js / tags.js / goals.js
+        ├── offline-ocr.js / statviews.js / manual.js / capture-mode.js / customize.js
+        └── data-access.js / utils.js / date-utils-shared.js / log.js / sections.js / theme.js
 ```
-
-## 首次启动
-
-1. **选择 AI 供应商** — GLM（智谱）或 Qwen（阿里百炼）
-2. **填入 API Key** — 从供应商控制台复制粘贴
-3. **测试连接** — 保存前自动验证 API 可用
-4. **选择视觉模型** — 从可点击列表选择（或输入自定义模型 ID）
 
 ## 快速开始
 
 ### 方式一：直接安装（推荐）
 
-下载 `LifeProgress-4.4.4-Setup.exe`，运行安装，首次打开会弹出配置向导——选择供应商（GLM/Qwen）、填入 API Key 即可。
+前往 [Releases](https://github.com/SpiralQWQ/life-progress/releases) 页面下载最新安装包，运行安装，首次打开会弹出配置向导——选择供应商（GLM/Qwen）、填入 API Key 即可。
 
 ### 方式二：源码运行
 
 ```bash
 # 1. 进入应用目录
-cd ScreenshotAnalyzer
+cd life-progress
 
 # 2. 安装依赖
 npm install
@@ -176,6 +170,14 @@ npm start
 
 **前置要求**：Node.js 18+，GLM API Key 从 [open.bigmodel.cn](https://open.bigmodel.cn) 获取，
 或 Qwen API Key 从 [百炼控制台](https://bailian.console.aliyun.com) 获取。
+
+### 方式三：打包 Windows 安装包（可选）
+
+```bash
+npm run build
+```
+
+生成 Windows NSIS 安装包到 `dist/` 目录。
 
 ## 历史功能（v1.2.3 及更早）
 
@@ -296,7 +298,9 @@ npm start
 - **隐私保险柜**：导出遮蔽开关 + 敏感串扫描
 - **桌面托盘**：今日活跃、当前项目、导出今日
 
-## IPC 接口 (200 命令，白名单见 preload.js)
+## IPC 接口 (200 命令，白名单见 src/preload.js)
+
+> 完整 200 命令清单见 `src/preload.js` 的 `CMD_WHITELIST`（单一咽喉点）；以下为代表命令。
 
 `start` · `stop` · `status` · `config` · `open-dir` · `get-summaries` · `get-diary` · `generate-diary` · `get-diary-dates` · `get-dashboard` · `get-heatmap` · `get-hourly` · `qa-ask` · `test-api` · `test-custom-api` · `get-key-status` · `set-key` · `set-model` · `clear-key` · `open-url` · `open-file` · `get-providers` · `start-summary-cycle` · `clear-all-data` · `quit` · `select-image` · `get-appearance` · `reset-appearance` · `get-visual-settings` · `set-visual-setting` · `select-data-dir` · `set-data-dir` · `get-data-dates` · `compress-date-data` · `delete-date-screenshots` · `export-date-data`
 
@@ -310,7 +314,7 @@ npm start
 - **Timer 重入防护**：重启动时清除全部定时器引用，无内存泄漏
 - **Magic Number 校验**：上传的图片经文件头验证，防伪造扩展名
 - **文件存在性检查**：`get-appearance` 自动清理已丢失的图片引用，静默回退默认
-- **视觉 Key 白名单**：main.js IPC handler 仅接受 `ALLOWED_VISUAL_KEYS` 中定义的 Key
+- **视觉 Key 白名单**：`src/handlers/visual.js` 仅接受 `ALLOWED_VISUAL_KEYS` 中定义的 Key
 - **命令注入防御**：`execFileSync` + `JSON.stringify` 参数传递替代 `execSync` shell 拼接，彻底消除注入
 - **API Key 泄露防御**：导出时从打包的 `settings.json` 中剔除密钥
 - **本地文件安全**：专用 `open-file` IPC 使用 `shell.openPath()` — 不走协议校验绕过路径
@@ -324,12 +328,16 @@ npm start
 | 1 | 中 | Q&A 3 轮搜索耗时 10-20s，暂无流式输出 |
 | 2 | ~~中~~ 已解决 | 自动清理已上线（设置 → 自动清理，按保留天数策略清理） |
 
+## 贡献
+
+欢迎任何形式的贡献——Bug 反馈、功能建议、Pull Request 都很有帮助。提交前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 并遵守我们的 [行为准则](CODE_OF_CONDUCT.md)。
+
 ## 相关文件
 
 - `CHANGELOG.md` — 完整版本历史（英文）
 - `CHANGELOG_zh.md` — 完整版本历史（中文）
 - `README.md` — 英文说明
-- `logo.png` — 应用图标（由 CSS 机器人眼渲染截图得到）
+- `assets/logo.png` — 应用图标（由 CSS 机器人眼渲染截图得到）
 
 ## 许可证
 

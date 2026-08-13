@@ -1,9 +1,88 @@
 ﻿# 更新日志
 
-> 生命进度 (LifeProgress) — 版本变更与修复记录（中文）
-> 格式遵循 Keep a Changelog：**最新版本在顶部，向下倒序**；每次更新已归入对应版本迭代，不保留逐轮流水账。
+生命进度 (LifeProgress) 的所有重要变更记录在此。
 
 ---
+
+## [4.5.1] — 2026-08-13
+
+### 导入冲突天处理
+
+- 导入诊断面板新增冲突天处理引导：本地已有数据的天（冲突天）可用下方「导入策略」下拉选择处理方式——跳过（保留本地）/ 覆盖（用导入数据覆盖）/ 合并
+- 下拉选项语义标注冲突天处理（跳过冲突天·保留本地 / 覆盖冲突天·用导入数据）
+- 默认跳过（安全，保护本地数据），确认后导入
+
+---
+
+## [4.5.0] — 2026-08-13
+
+### 导出预览
+
+- 导出前先预览：本次将导出的文件数 + 总大小 + 类型分布（截图/汇总/日记/日志详情/手动笔记），可展开查看文件清单，确认后才真正导出
+- 覆盖 4 个按日期导出入口：今日 MD / 今日完整 / 本周 / 今日 HTML
+- 新增 estimate-export IPC（只读扫描，不触发导出）
+
+---
+
+## [4.4.9] — 2026-08-13
+
+### 监控页体验修复 + 崩溃修复（内部修复，无新功能）
+
+- **修复崩溃**：`invalidatePendingCache` 引用未定义 `_summaryContentCache`（模块私有变量跨模块引用），FS 监听/切换数据目录/导入/恢复触发即 ReferenceError；改经 summary-data 导出方法清除
+- **齿轮弹层**：原不弹窗、内联显示在配置信息下方 → 改悬浮弹层（fixed 定位 + 点击外部关闭）
+- **配置信息排版**：原 4 列挤 5 项导致模型名折行 → 改 5 列自适应 + 单行截断
+- **截断值悬浮全文**：数据目录/API 状态/模型名悬停柔和淡入显示完整内容
+- **齿轮自定义输入框**：白底黑字 → 深色主题风格
+
+---
+
+## [4.4.8] — 2026-08-12
+
+### 目录整改（内部重构，无功能变化）
+
+- **P1**：services 统一出口（30+ 命名空间，新增 audit/endpoint/fingerprint）
+- **P2**：helpers 分类出口（services/utils.js + services/data-access.js）
+- **P3**：data-mgmt 业务下沉 services —— 导出（xlsx/pdf/zip/csv/json）、导入（importer.js）、备份（backup.js `runBackup`）、图库/数据（data-access.js）
+- **P4**：renderer 语义化重组 —— features.js/features2.js 拆 12 个语义文件，3 个根文件改名
+- **P5**：config.js 拆分 —— 审计（services/audit.js + importAuditRestore）、端点 SSRF（services/endpoint.js）、指纹（services/fingerprint.js，24h 自动吊销定时器随迁）
+- **修复**：监控页齿轮区间传参 `{value:sec}`（原 `{num:sec}`）
+- 代码瘦身：`data-mgmt.js` 2398→1188 行、`config.js` 2196→1071 行；外部接口零变化
+
+---
+
+## [4.4.7] — 2026-08-12
+
+### 监控页改版（P4）
+
+- 顶部状态栏：三色圆点（运行/分析中/出错）+ 多状态文字 + 齿轮快捷改截图间隔（5秒/20秒/60秒/自定义）
+- 统计卡片：删"总记录"、新增"今日活跃时段"、今日在线改真实计时（随监控启停累计，跨天重置）
+- 今日状态条：友好提示（"今日记录正常 · 0 次失败"）+ 失败细分（AI分析/截图/保存），点击展开
+- 按钮行：打开今日文件夹 + "立即生成日记"改名并加悬浮提示
+- 最近截图灯箱：点击预览放大、左右切换、Esc/✕ 关闭、分类角标 + 时间戳
+- 分析详情：字段化展示（分类/时间/AI解读，去掉置信度）+ 固定的 🔍 详情按钮
+- 活动分析与分析详情合并为"今日动态"，点击展开详情
+- 运行日志：成功/失败颜色区分（失败条目淡红底）
+- 时段分布：悬停浮窗（时段 + 截图数 + 分类占比）
+- 配置信息：5 行（模型/尺寸/引擎/数据目录/API 状态），去掉重复的间隔
+- 设置页：采集架构说明文案（定时采集/变化判定/5分钟兜底分析/OCR 兜底）
+- 采集：事件驱动模式静态屏每 5 分钟兜底强制分析一次（防止长时间阅读同一文档被漏记）
+
+## [4.4.6] — 2026-08-10
+
+### 重构：目录结构（数据分离 data/ + 源码进 src/）
+
+- **数据与源码分离**：全部运行时数据（screenshots/summaries/diaries/audit/manual-notes/user-custom）迁入独立 `data/` 目录；`config.js` 默认 `dataRoot` 解析到 `data/`
+- **源码树归集**：全部源码移入 `src/` —— `main.js`、`preload.js`、`config.js`、`glm.js`、`engine.js`、`renderer.*`、`services/`、`scripts/`；图标（logo/avatar）移入 `assets/`
+- **路径适配**：`package.json` main → `src/main.js`；build.files → `src/**` + `assets/**`（排除 data/）；`config.js` BASE 重算到项目根；renderer HTML/JS 资源引用与 vendor/updater require 调整；SRI 重新生成；README logo 引用更新
+- **清理**：删除调试残留脚本（`_check_*`、`_html_ids.txt`、`_js_ids.txt`）与旧 `out_v200/` 构建产物（省 ~350MB）；截图 4.3GB 按备份删除
+- 验证：`npm test` 全过、启动测试通过、require 链全解析、无硬编码绝对路径
+
+## [4.4.5] — 2026-08-10
+
+### 文档：架构设计文档
+
+- 新增架构设计文档 —— 完整架构参考：IPC 分类（200 命令 / 13 功能域）、加密架构（dirEncrypt AES-GCM / backupEncrypt / safeStorage）、目录规范、采集架构（定时 / 事件 / OCR 兜底）、五层数据管线、模块职责（24 services）、安全设计
+- 本次为纯文档工作，未改动任何源码
 
 ## [4.4.4] — 2026-08-07
 
@@ -14,12 +93,22 @@
 - 导入时 `enabled` 但缺 schedule 归一化为 `'daily'`（不再产生永不触发的空转定时器）
 - 导出调度边缘态加固（导入归一化、锁定拒绝还原引导）
 
+**详细修复记录**
+
+- **renderer.js — export-schedule 导入时间验证（低危）**：同步 DOM 前不验证 exportTime 格式，main 端 set-export-schedule 用正则拒绝畸形时间但返回 ok:true → 导入报成功但显示时间未持久化（input[type=time] 把非法值清空成 blank）。修复：同步 DOM 前验证 `/^\d{1,2}:\d{2}$/`，不合法跳过同步。
+- **main.js — set-export-schedule format 无白名单（低危）**：持久化 data.format 无白名单（exportTime 有正则），畸形 format 被存 → 调度导出 expFmt 穿过所有命名分支落入 legacy ZIP 块（静默产出 ZIP 而非配置格式），DOM 下拉无匹配 option 变空白。修复：format 白名单 `['xlsx','csv','json','pdf','zip','images']` 在单一咽喉点拦截。
+- **renderer.js — enabled+缺 schedule 惰性定时器（低危，Round 17 镜像边界）**：R17 只归一化 disabled 方向；导入 {enabled:true} 缺 schedule 送 undefined+true，main 保留 'none' → enabled:true+schedule:'none' 惰性定时器永不触发且 UI 显示关闭。修复：`_effSched` 补 enabled===true 缺 schedule 时 'daily'。
+
 ## [4.4.3] — 2026-08-07
 
 ### 导入路径导出调度归一化
 
 - 导入设置路径归一化 `enabled=false → schedule:'none'`（修复链式回归）
 - `set-export-schedule` 存储态兜底（`enabled=false` 强制 `schedule:'none'`）
+
+**详细修复记录**
+
+- **renderer.js/main.js — export-schedule 导入路径绕过归一化（中危，Round 16 连锁回归）**：importSettings 的 export-schedule DOM 同步绕过 R16 的 enabled=false→'none' 归一化——导入含 enabled:false+schedule:'daily' 的旧版/手改设置时，下拉框回显『每日』，用户改格式重派 'daily' 静默开启每日 02:00 自动导出（正是 R16 要消除的缺陷从导入路径复现）。修复：renderer 用归一化 `_effSched`（enabled===false 时 'none'）发送+同步 DOM+时间框显隐；main.js set-export-schedule handler 末尾加 `if(!settings.exportSchedule.enabled) schedule='none'` 存储态兜底。
 
 ## [4.4.2] — 2026-08-07
 
@@ -28,6 +117,13 @@
 - 默认 `exportSchedule.schedule` → `'none'`（防止误触发每日 02:00 自动导出）
 - `_restoreSiblingDateRange` 计数 `lockedRejected` —— 日期区间还原出现「先解锁」提示
 - `restoreFromPoint` 显示 `lockedRejected` 引导（与独立还原按钮对齐）
+
+
+**详细修复记录**
+
+- **main.js/renderer.js — 默认 exportSchedule 误开启定时导出（中危/功能）**：默认 settings.exportSchedule={enabled:false,schedule:'daily'}，renderer loadExportSchedule 只看 r.schedule 不看 r.enabled → UI 显示『每日』+时间框可见，用户改格式时 _saveExportSchedule 重派 'daily' → set-export-schedule 据 schedule!=='none' 置 enabled=true → 意外开启每日 02:00 自动导出。修复：①默认 schedule:'none'；②get-export-schedule enabled===false 时规范化强制 schedule:'none'；③loadExportSchedule enabled===false 时强制 'none' 并隐藏时间框（三层兜底手改 settings.json 的不一致状态）。
+- **main.js — _restoreSiblingDateRange 不计数 lockedRejected（中危，Round 15 复核）**：日期范围还原的 locked 明文源计 failed 而非 lockedRejected → main.js:2813 累计恒 false（undefined>0），『请先解锁』提示在带日期范围流程永远不出现。修复：out 加 lockedRejected:0，locked 明文源分支改 out.lockedRejected++（与全量还原 reject_locked 同语义）。
+- **renderer.js — restoreFromPoint 不展示 lockedRejected（中危，Round 15 复核）**：还原点恢复流程不展示 r.summary.lockedRejected（只在独立按钮 restoreEncryptedBackup 显示）→ 从还原点恢复时锁定被拒静默跳过无引导。修复：L2339 后追加同款『N 个日志详情文件因目录加密锁定未解锁而跳过——请先解锁后重试』提示。
 
 ## [4.4.1] — 2026-08-07
 
@@ -38,6 +134,15 @@
 - `saveExportSchedule` 检查 `r.ok` 才显示成功
 - `config.js` MODEL 兜底不再硬编码 `glm-4.6v-flashx` —— 为空走供应商默认
 
+
+**详细修复记录**
+
+- **main.js — _scheduleExport 忽略 schedule 字段（中危/功能）**：导出调度完全忽略 schedule，UI 选『每周』实际每天导出（与 _scheduleBackup 正确 gating dayOfWeek===0 不一致）。修复：读 expSched.schedule，仅 daily 或 weekly+周日 才执行导出，否则仅 re-arm。
+- **renderer.js — export-schedule/prefix DOM 谎报（低危，Round 13 复核 ×2）**：export-schedule 块的 _ess/_est/_esf 与 export-prefix 的 _epi.value 仍在 ok 检查外无条件赋值 → ok:false 时 UI 显示未落盘值。修复：三处 DOM 赋值移入 ok:true 分支。
+- **renderer.js — _saveExportSchedule 不检查 ok（低危/UX）**：不检查 set-export-schedule 返回 ok，无条件显示✅；且外层 try/catch 对 IPC 失败无效（preload 转 resolved {ok:false} 不抛）。修复：检查 r.ok，成功✅失败❌。
+- **config.js/renderer.js — 模型名硬编码（低危）**：config.js MODEL getter 兜底硬编码 'glm-4.6v-flashx'（供应商默认模型更新后残留旧名致视觉失败，违反『永远不要硬编码模型名』铁律）。修复：兜底改空串走 provider 默认；VISION_MODELS 标注为 UI 展示候选（可用性由连接测试校验），API 调用链不再硬编码。
+- **summary.js/main.js/renderer.js — locked 明文源 reject 无引导提示（低危/UX）**：restoreDataRootSibling locked 分支明文源 reject 计 failed，用户只见『N 失败』无『请先解锁』提示 → 交互死路。修复：copyDirContentsWithGuard 加 lockedRejected 计数（classifyFn 返回 'reject_locked'），_importDataFromDir 累计 + return 透传，restore-encrypted-backup summary 透传，renderer 显示『N 个日志详情文件因目录加密锁定未解锁而跳过——请先解锁后重试』。
+
 ## [4.4.0] — 2026-08-07
 
 ### 加密 Zip 文件头布局修复（高危回归）
@@ -47,6 +152,15 @@
 - `_encryptZipInPlace` 重命名失败 `.tmp` 清理
 - 导出调度双重计数修复；剩余 importSettings IPC 返回校验
 
+
+**详细修复记录**
+
+- **main.js — _encryptZipInPlace 文件头布局错位（高危，Round 12 引入回归，数据丢失）**：流式重写后密文从偏移 17 开始流式写入，加密完成又把 16 字节 authTag 写到偏移 17 → 覆盖密文前 16 字节；解密端 _aesCbcDecrypt 按 authTag=[17:33]、ciphertext=[33:] 读取 → 每个经此函数生成的 .enc.zip（本地备份/独立传输包/云备份）都 GCM AUTH FAILED、永久不可还原（scan 独立脚本复现 DECRYPT FAILED）。修复：ws.write header 前补 16 字节 tag 占位，密文从偏移 33 开始（4+1+12+16=33 字节头）。**已用独立脚本双向验证：旧布局 GCM FAILED（根因确认）、新布局 ROUND-TRIP OK（620→653 字节 byte-for-byte）。**
+- **main.js — _encryptZipInPlace rename 失败清理 .tmp（低危）**：rename 在 try/catch 外，rename 失败（权限/目标被锁）时 .tmp 残留。修复：rename 移入 try，失败 unlink .tmp 再抛。
+- **renderer.js — importSettings export-schedule 双重计数（低危）**：L5992 已按 ok 计 applied++，L5999 又无条件 applied++ → 成功计 2 项、失败计 1 项。修复：删末尾无条件 applied++。
+- **summary.js — restoreDataRootSibling locked 明文源裸拷（中危）**：enabled+locked 分支直接 copyDirContents 原样拷，不探测魔数 → 明文日志拷入加密目录 plaintext-at-rest（与 _restoreSiblingDateRange 拒绝明文源不一致）。修复：locked 分支走 copyDirContentsWithGuard——明文源 reject（无 key 无法加密）、密文源放行。
+- **renderer.js — importSettings 仍 8 处未检查 IPC 返回（低危）**：set-interval/maxw/maxlogs/compress-level/active-hours/diary-interval/cleanup-policy/cleanup-poll-interval 仍无条件 applied++ 且同步 DOM。修复：统一捕获返回，ok:true 才 applied++ + 同步 DOM（cleanup strategy/schedule 为纯 DOM 设置由 saveCleanupPolicy 持久化，保持原语义）。
+
 ## [4.3.4] — 2026-08-07
 
 ### 加密还原对齐 & IPC 校验
@@ -54,6 +168,13 @@
 - `restoreDataRootSibling` 明文源加密处理（不再明文落盘，R12 补全）
 - `importSettings` 再补 ~15 处 IPC 返回校验 —— UI 不再显示未落盘状态
 - `_encryptZipInPlace` 失败 `.tmp` 清理 + 零字节 zip 边缘态
+
+
+**详细修复记录**
+
+- **summary.js — restoreDataRootSibling 明文源裸拷（中危，Round 12 不彻底）**：R12 只修了 main.js _restoreSiblingDateRange，summary.js restoreDataRootSibling（完整还原/回滚路径）仍把明文源裸 copyFile 进加密目录 → plaintext-at-rest，与日记导入路径加密明文源不一致。修复：copyDirContentsWithGuard 改为三态 classifyFn（'copy'/'encrypt'/'reject'）——unlocked 时明文源走 DIRENC.atomicWriteJson 加密落盘、locked 明文源 reject、密文源同 key 可解则 copy、错钥 reject。
+- **renderer.js — importSettings 其余 ~15 处 applied 未检查（中危，Round 12 不彻底）**：R12 只把 backupEncrypt 的 applied++ 移到 ok:true，其余 set-data-dir/set-custom-endpoint/set-custom-model-id/set-backup-schedule/set-backup-retention/set-cloud-backup-endpoint/set-export-prefix/set-export-schedule/set-backup-exclude-patterns/set-backup-poll-interval/set-summ-interval/set-glm-api-abort/set-summ-abort/set-initial-delay 仍无条件 applied++ 且同步 DOM。修复：统一捕获返回，ok:true 才 applied++ + 同步 DOM，ok:false 保持原状态 + console.warn（重点：set-data-dir 用户取消原生确认、set-cloud-backup-endpoint 被拒时不再谎报 UI 状态）。
+- **main.js — _encryptZipInPlace .tmp 清理 + 0 字节边界（低危，Round 12 引入 + 边界）**：流式加密失败时 rs/cipher/ws 不销毁、.tmp 不清理（句柄残留 + 输出目录累积半密文 .tmp）；0 字节 zip 写 33 字节 header+tag 无法还原。修复：统一 _fail 处理（销毁流 + unlink .tmp 再 reject）+ 外层 catch 兜底清理 + 0 字节 zip 直接抛错。
 
 ## [4.3.3] — 2026-08-07
 
@@ -65,6 +186,17 @@
 - `_diaryTick` 死分支移除 —— `DIARY_REGEN_THRESHOLD` 真正生效
 - `generateDiary` errorMessage 归一化；importSettings 应用计数准确
 
+
+**详细修复记录**
+
+- **main.js — 明文源裸拷进加密目录（中危/隐私）**：_restoreSiblingDateRange 对非魔数（明文）源走 fsp.copyFile 原样拷进加密目录 → plaintext-at-rest（加密启用时日记明文落盘违反隐私契约，与日记导入路径加密/跳过明文源不一致）。修复：unlocked 时明文源走 DIRENC.atomicWriteJson 加密落盘，locked 时 skip/fail，仅密文源 raw copy。（restoreDataRootSibling 的同类明文源裸拷为跨密钥演进罕见场景，标注为已知边界，未扩改。）
+- **main.js — _encryptZipInPlace 整 zip 读内存 OOM（中危/效率）**：fsp.readFile 整个 zip 再建第二个加密 Buffer → 峰值 ~2x zip 大小，大备份 OOM。修复：流式加密（read stream → cipher transform → header+tag 回填 → .tmp → rename），内存恒定。
+- **main.js — locked 预览 undercount（中危，Round 11 复核）**：locked 探测对 magic 源 dest 已存在 merge/skip 时 conflictSkip-- 但没 re-add → 文件从预览消失（实际导入 skip）。修复：仅当真实类别改变才 decrement——overwrite 时 skip--+overwrite++，merge/skip 保持盲计 skip，dest 不存在 skip--+new。
+- **main.js — 魔数探测 3 处整文件读（低危，Round 11 部分应用）**：L1797 fs.readFileSync（探测）、L1867 fs.readFileSync（diff 源读）、L2251 fsp.readFile（srcIsEncrypted）仍整文件读只测 7 字节。修复：统一 fd.open+read 前 7 字节。
+- **main.js — _diaryTick 死逻辑（低危/效率）**：regen 第三子句 `dayActive.length > bc*THRESHOLD` 被 `> bc` 支配（THRESHOLD=1.5≥1）→ 死代码，DIARY_REGEN_THRESHOLD 从未生效，每个新块触发浪费的 generateDiary。修复：ratio 触发为唯一增长条件 `dayActive.length > Math.floor(bc*THRESHOLD)`。
+- **summary.js — generateDiary errorMessage 未规范化（低危/健壮性）**：catch 分支 errorMessage: error.message 在抛出非 Error（字符串）时 undefined，JSON.stringify 丢弃失败原因。修复：规范化 `(error && error.message) ? String(...) : String(error || 'unknown')`。
+- **renderer.js — importSettings applied 计数虚高（低危/功能准确性）**：set-backup-encrypt 被拒时仍 applied++ → 导入摘要虚高。修复：applied++ 移到 ok:true 分支。
+
 ## [4.3.2] — 2026-08-07
 
 ### 日记数据丢失修复 & 计数修正
@@ -75,6 +207,18 @@
 - `key_generation_failed` 不再删除复用 payload
 - `_restoreSiblingDateRange` 日期路径与全量还原对齐
 
+
+**详细修复记录**
+
+- **summary.js — generateDiary catch 覆盖已有日记（高危）**：catch 分支无条件把错误日记(error:true)原子写回覆盖已存在有效日记——glmText 抛错（网络/超时/配额）时旧日记的 summary/top3/highlights 被永久替换为「日记生成失败」占位（数据丢失）。修复：ex 提升到函数级，有既有日记时直接 return ex 保留旧内容，仅无既有日记才写错误日记暴露失败。
+- **main.js — locked 密文源计数双 bug（中危，Round 10 fix4 复核 ×2）**：①conflictSkip 双重递减（L1751+L1757 各 -1）净值为负 → 冲突列表被抑制、UI 显示负计数；②无条件计 overwrite 与 merge/skip 策略实际 localSkipped 不符。修复：删第二处 conflictSkip--，仅 overwrite 策略 dest 存在计 overwrite，merge/skip 保持 skip。
+- **renderer.js — setBackupEncrypt checkbox 回滚空操作（中危，Round 10 fix6 复核）**：change 事件触发时 DOM 已翻转为新值，`_prevChecked = _cb.checked` 捕获新值 → 回滚写回相同值永不生效。修复：`_prevChecked = !checked`（checked 参数即新值，调用前状态为其取反）。
+- **main.js — key_generation_failed 误删复用 payload（中危，Round 10 fix2 未覆盖）**：key_generation_failed catch 无条件 delete payload，复用分支 encryptString 抛错时 payload 仍持旧有效 key → 被删致下次轮换孤儿历史备份。修复：catch 恢复 prevPayload 而非 delete。
+- **main.js — _restoreSiblingDateRange 日期路径遗漏（中危，Round 10 fix5 只修非日期路径）**：日期范围还原走 _restoreSiblingDateRange，enabled+unlocked 时一律拒绝密文（即使当前 key 可解）；无日期全量还原走 restoreDataRootSibling 会验证放行——两条路径不一致。修复：镜像 fix5——dirEnc 关闭拒绝、unlocked 时 decryptAnyPath 验证放行、locked 放行。
+- **renderer.js — importSettings 不检查 set-backup-encrypt 返回（低危）**：导入 backupEncrypt 时无条件 _be.checked = !!settings.backupEncrypt，safeStorage 不可用/保存失败时 checkbox 仍显示已开启。修复：捕获返回，ok:true 才设 checked，ok:false 保持明文状态 + 提示。
+- **main.js/renderer.js — localEncryptionFailed 状态同步（低危，Round 10 引入 ×2）**：①history 在 standalone 分支前写入 encryption_failed，standalone 加密成功重置对已写入 history 无效 → 两 UI 面结论相反；②backup-data return 未含 localEncryptionFailed → backupNow 状态行显示成功与警告并存。修复：history 统一移到 standalone 分支后写入；return 加字段；backupNow 检测 localEncryptionFailed 用警告样式。
+- **main.js/summary.js — 魔数探测整文件读 I/O（低危）**：为探测 SSADIR1 魔数整文件 readFile，叠加 copyFile 每文件 2 次全量 I/O。修复：fd.open+read 只读前 7 字节。
+
 ## [4.3.1] — 2026-08-07
 
 ### 备份加密密钥管理补全
@@ -83,6 +227,16 @@
 - 保存设置回滚恢复先前 payload（不再遗留孤儿历史备份）
 - `localEncryptionFailed` 在 standaloneZip 成功后重置（不再误报）
 - `restoreDataRootSibling` 允许同钥密文还原（解密验证通过）
+
+
+**详细修复记录**
+
+- **main.js — disable 删 payload 致密钥轮换（中危，Round 9 复核 ×2）**：R9 复用 key 修复不完整——disable 分支 delete settings._backupEncPayload，「关闭再开启」永远走不到复用分支 → 每次轮换新 key → 历史 .enc.zip 备份永久不可解。修复：disable 时保留 payload 休眠（仅清 backupEncrypt），复用分支真正覆盖 toggle-off→on。
+- **main.js — saveSettings 失败回滚误删复用 payload（低危，Round 9 复核）**：回滚无条件 delete payload，即使本次是复用既有 key → 下次开启轮换 key 孤儿历史备份。修复：捕获 prevPayload/prevEncrypt，回滚时恢复而非 delete（仅本次新生成且无旧 payload 才删）。
+- **main.js — localEncryptionFailed 未重置假警（低危，Round 9 引入）**：standaloneZip 分支 _encryptZipInPlace 成功并删明文 session dir 后，localEncryptionFailed 未重置 → history 记 encryption_failed + renderer 警告「明文存储」假警（最终产物已加密）。修复：standalone 在线加密成功后重置标志。
+- **main.js — locked merge 密文源预览/实际不一致（低危，Round 8 复核 ×2）**：locked 密文源 + dest 已存在时实际 _importJSONSubdir 走 copyFile 覆盖（existingRd.value null 无法真 merge），预览却按 conflictAction 计 conflictMerge。修复：dest 已存在 → 计 overwrite（copy 覆盖），dest 不存在 → 计新增。
+- **summary.js — restoreDataRootSibling 拒绝同 key 密文（中危，Round 9 复核）**：R9 改成 enabled+unlocked 一律拒绝密文 → 同机同 key 恢复（用户解锁后还原）被误拒，日志详情注解恢复失败。修复：validateFn 区分——enabled+unlocked 时 decryptAnyPath 验证（同 key 可解放行、错钥拒绝），dirEnc 关闭时魔数源拒绝，enabled+locked 放行原样 copy。
+- **renderer.js — setBackupEncrypt checkbox 未回滚（低危/UX）**：main 返回 ok:false 时 checkbox 留在点击态，UI 显示已开启而 main 已回滚。修复：捕获调用前 checked，失败回滚。
 
 ## [4.3.0] — 2026-08-06
 
@@ -93,6 +247,15 @@
 - `restoreDataRootSibling` 守卫补全（错钥密文永不覆盖好数据）
 - 保存设置失败回滚内存态
 
+
+**详细修复记录**
+
+- **main.js — set-backup-encrypt 密钥轮换（高危）**：每次 encrypt=true 都用 crypto.randomBytes(32) 重新生成 AES key 覆盖 _backupEncPayload（无「已存在可解密 payload 则复用」判断）→ 关闭再开启 / importSettings 导入时静默轮换密钥，本机所有历史 .enc.zip 备份全部无法解密；新 payload 也丢弃 iv 破坏 legacy CBC 回退。修复：仅当 payload 缺失/无法解密时新生成，否则复用既有 key + 保留 iv 字段。
+- **main.js/renderer.js — 备份加密失败静默明文（中危）**：_zipAndEncryptDir 抛错只 console.warn 保留明文 session dir，backup-notification 仍 {ok:true} → 用户开加密却得明文备份毫不知情。修复：localEncryptionFailed 标志贯穿——history 记 encryption_failed、backup-notification 带标志、renderer onBackupNotification 显示醒目警告「备份加密失败，已以明文存储」。
+- **main.js — restoreDataRootSibling guard 不完整（中危）**：guard 只在 dirEnc 关闭时生效，enabled+unlocked 时原样拷密文 → 旧密码/另一台机器的 key 密文永久不可读且覆盖好明文。修复：条件改为 `!_(_encOn && !_unlocked)`（dirEnc 关闭或 unlocked 都走魔数感知 guard 拒绝密文计 failed），镜像 main.js _restoreSiblingDateRange；仅 enabled+locked 保留原样 copy。
+- **main.js — scanImportDir locked 预览与实际不一致（低危）**：预览全计 conflictSkip，但实际 copy-back（locked+源带魔数）会成功 → 统计偏离。修复：diariesLocked 时逐文件探测源 SSADIR1 魔数，密文源按 conflictAction 统计（将被复制）、明文源计 skip。
+- **main.js — set-backup-encrypt 保存失败未回滚内存态（中危）**：saveSettings=false 只返回 {ok:false} 未回滚 settings.backupEncrypt/_backupEncPayload → 会话内下次备份按内存态加密生成 .enc.zip 而密钥未持久化，重启后永久不可解密（比明文更糟）。修复：_persisted=false 分支回滚内存态（对齐 key_generation_failed 分支）。
+
 ## [4.2.5] — 2026-08-06
 
 ### 加密还原边缘态
@@ -101,6 +264,15 @@
 - 设置还原剥离 `dirEnc` 字段（不再锁死明文数据）
 - `set-backup-encrypt` 检查 `saveSettings` 返回（不再静默降级）
 - CMD_WHITELIST「死命令」验证为间接调用 —— 未移除
+
+
+**详细修复记录**
+
+- **main.js — 密文回退 copyFile 未校验 dirEnc 开关（中危，Round 7 复核）**：`srcIsEncrypted()` 只查魔数，dirEnc 关闭时把密文拷进明文目录 → 永久不可读；merge 策略还会覆盖好明文。修复：copy-back 仅当 `DIRENC.isEnabled() && !isUnlocked()` 才执行（解锁后同钥可解），否则 localFailed。同一根因覆盖 `_restoreSiblingDateRange`（log-details 还原加魔数防护）与 `restoreDataRootSibling`（新增 `copyDirContentsWithGuard` 魔数感知拷贝）。
+- **main.js — settings 还原未剥离 dirEnc 字段（中危）**：`_importDataFromDir` 还原 settings.json 未剥离 dirEncEnabled/Salt/Hash（backupEncrypt 剥了 dirEnc 没剥），无 config-snapshot.json 时运行时态与 settings 不一致 → 重启后进入 enabled+locked 锁死明文数据。修复：清洗块增加 delete 三字段，dirEnc 状态唯一经 snapshot→importConfig→setDirEncState 恢复。
+- **main.js — scanImportDir 密文源 diff 乱码（低危）**：dirEnc 关闭时 decryptAnyPath 返回 null → fs.readFileSync 读密文字节生成乱码 diff。修复：源带魔数且解密失败时推 `{action:'skip'}` 不做 diff。
+- **main.js/renderer.js — set-backup-encrypt 未检查 saveSettings（中危，Round 7 同类）**：`saveSettings()` 返回值忽略，settings 写失败时渲染层显示「已开启」而实际未持久化 → 重启回退明文备份（PII 泄露）。修复：检查 `_persisted` 返回 settings_save_failed + 勿重启警告；renderer setBackupEncrypt 展示 r.warning。
+- **preload.js — CMD_WHITELIST 死命令（低危，判断为误报不修）**：scan 列出的 ~20 个「死命令」经逐一核验大部分是活跃命令（export-day/range/html/md/logseq/json-range 经 `_runExportCmd` 间接调用、compress-date-data/delete-date-screenshots/repair-data-integrity 经 `_withDataMgmtStatus` 间接调用）。scan 未识别间接调用封装 → 误报。修剪白名单风险高收益低，保留（多留无害通道胜于删错破坏功能）。
 
 ## [4.2.4] — 2026-08-06
 
@@ -111,6 +283,16 @@
 - XLSX/PDF 导出经 `DIRENC.readJson` 读加密日记
 - `manualDiaryNow` / `batchRegenerateDiary` 处理 `locked` 态
 
+
+**详细修复记录**
+
+- **main.js — settings_save_failed 上报是死代码（高危，Round 5 复核）**：`saveSettings()` 内部 try/catch 吞错返回 boolean 从不 throw → R5 的 `try{await saveSettings()}catch` 永不触发，settings 持久化失败时 handler 仍返回 ok:true，渲染层显示「已启用」但 dirEncEnabled 未落盘 → 重启后数据看似丢失。修复：改检查返回值 `_persisted`，false 时返回 settings_save_failed + 请勿重启警告（enable/disable 两处）。
+- **main.js — useDirenc 读入密文备份源失败（中危，Round 6 连锁回归）**：R6 的 readIncoming 用 `DIRENC.readJson(srcFile)`，但 readText 只对 protected 路径解密，备份路径（backup-data copyFile 原样拷密文）明文读回密文 → JSON.parse 失败 → 整批日记还原失败。修复：① dirEncrypt 新增 `decryptAnyPath`（魔数探测 SSADIR1 + 解密，不受 protected 门禁限制）；② readIncoming 三路（decryptAnyPath → readJson → null）；③ 密文源（locked 解不开）回退原样 copy 密文回目标（同钥可解密）；④ 预览 diff 源读也改 decryptAnyPath。
+- **main.js — encrypt-unlock saveSettings 返回值未检查（低危）**：迁移成功后 saveSettings 返回值未检查 → 新 salt/hash 未持久化无提示，重启重复全量重加密迁移。修复：检查 `_persisted3`，false 时 warn。
+- **renderer.js — manualDiaryNow 未处理 locked（低危）**：仪表盘「汇总今日」按钮对 generate-diary 的 r.locked 落入失败分支显示「汇总失败」。修复：r.locked 分支显示 🔒 已锁定 + toast 提示解锁。
+- **main.js — XLSX/PDF 导出明文读 diary（中危，Round 6 遗漏）**：XLSX(L4964)/PDF(L5109) 导出用 fsp.readFile+JSON.parse 读 diary → dirEnc 启用时 diary sheet/section 被静默省略（CSV/JSON/ZIP 已改，这两个漏）。修复：改 DIRENC.readJson。
+- **renderer.js — batchRegenerateDiary 未处理 locked（低危/UX）**：批量生成只判 r.diary 否则 fail++ → locked 天被误报普通失败。修复：r.locked 单独计数 + 提示先解锁。
+
 ## [4.2.3] — 2026-08-06
 
 ### 加密锁定态 & 搜索
@@ -119,6 +301,17 @@
 - `useDirenc` 经魔数探测解密读取密文备份源
 - 锁定日记预览计数修正（不再双重计数）
 - `disable/unlock` 密码错误不再误报「太短」
+
+
+**详细修复记录**
+
+- **renderer.js — settings_save_failed 关键警告被丢弃（中危，Round 5 复核）**：R5 加的 `settings_save_failed`+warning（请勿重启）被 `_dirEncErr` 兜底吞掉，用户只看到 reason 文案，不知情重启 → 已加密文件看似丢失。修复：`_dirEncErr` 加分支返回 `r.warning` 完整指引。
+- **dirEncrypt.js — readText 全局 locked 门禁影响搜索（中危）**：`readText` 的 enabled+locked 门禁全局生效，search.js 对未加密目录（summaries/manual-notes/imported/user-custom）搜索在锁定态全返回空，与 dashboard 显示这些摘要矛盾。修复：加 `_isProtectedPath`（path.resolve 前缀匹配 DIARY_DIR/LOG_DETAIL_DIR），仅目标目录应用加密/锁定门禁，非目标目录回退明文读写。
+- **main.js — _scanImportDir locked 新日记仍计新增（低危，Round 5 复核）**：R5 locked 归类只覆盖已存在目标文件的日记，目标不存在的新日记仍计「新增」，实际导入全 skipped。修复：diaries 的 `_scanJSONSubdir` 传 locked 感知回调（全计 conflictSkip）。
+- **dirEncrypt.js — disable/unlock 过短密码误报（低危）**：`_checkPassword` 失败且 password.length<8 返回 password_too_short，掩盖真实密码错误。修复：disable/unlock 中失败统一返回 wrong_password（长度检查只在 enable 阶段，因为合法密码恒≥8位）。
+- **main.js — useDirenc 读入密文备份源（中危，Round 5 引入连锁回归）**：backup-data 备份含 dirEnc 密文日记（copyFile 原样拷），但 `_importJSONSubdir` useDirenc 分支仍 `JSON.parse(fsp.readFile(srcFile))` 明文读 → dirEnc 启用期间备份恢复全失败。修复：读入改用 `DIRENC.readJson(srcFile)` 透明读取（兼容明文导出包 + 密文备份包），null 时 localFailed。
+- **main.js — _scanImportDir locked 双重计数（中危，Round 5 复核）**：`_scanJSONSubdir` 已计冲突，diff 块对 locked 又 conflictSkip++ → 同一文件双重计数 + 标签不符。修复：计数统一由 `_scanJSONSubdir` 的 locked 回调处理，diff 块只标注不计数。
+- **main.js/renderer.js — generate-diary 未返回 locked（低危）**：generate-diary handler 无 locked 判断 → renderer 显示误导性的「汇总失败」而非锁提示。修复：handler 返回 `locked:true`（与 get-diary 一致）；renderer regenerateDiary 对 r.locked 显示 🔒 只读提示。
 
 ## [4.2.2] — 2026-08-06
 
@@ -130,6 +323,18 @@
 - `_organizeDayCore` 任一次写失败返回 null（不再幽灵日志）
 - 密码长度文案统一为「至少 8 位」
 
+
+**详细修复记录**
+
+- **main.js — JSON 导出 diary 明文读（高危）**：R4 改 logDetails 时漏了 diary——L5248 仍 `JSON.parse(fsp.readFile)` 明文读 DIARY_DIR，dirEnc 启用时 diary 被静默丢弃。修复：改 `DIRENC.readJson`。
+- **main.js — ZIP 导出复制加密密文（高危）**：export-date-data legacy zip 用 `fsp.copyFile` 复制加密 diary/log-details → 包内密文，重导入 JSON.parse 失败。修复：写包前 `DIRENC.readJson` 解密写明文（diary + log-details 两处）。
+- **main.js — CSV 导出 diary 明文读（中危）**：L5188-5192 CSV 读 DIARY_DIR 明文 → dirEnc 启用时 diary 行被静默丢弃（与 logDetails JSON 同类，曾漏改）。修复：改 `DIRENC.readJson`，locked/缺失时跳过该行。
+- **main.js — _organizeDayCore 非 locked 写失败仍返回假日志（中危，Round 4 复核）**：R4 幽灵日志修复只覆盖 locked 分支，磁盘满/权限的 `{ok:false,error}` 仍 return log → 渲染从未落盘的假日志。修复：所有写失败一律 return null。
+- **renderer.js — dirEnc 密码最短长度文案不一致（低危/UX）**：文案「至少 4 位」但 `_MIN_PASSWORD_LEN=8`，输入 4-7 位得到与界面自相矛盾的报错。修复：统一为「至少 8 位」（文案 + placeholder 两处）。
+- **main.js — _scanImportDir locked 冲突预览与实际不一致（低危/UX）**：dirEnc locked 时预览计 diaries 冲突 + diff 显示全部差异，实际导入全 skipped。修复：locked 时 diaries 冲突归类 skip + 标注「目标目录已加密未解锁」。
+- **importer.js — _restoreStoreWithGuard 未区分 locked 与写错误（低危）**：atomicWriteJson 返回 {ok:false} 一律 skipped++，写失败被误报跳过。修复：`wr.ok`→overwritten、`wr.locked`→skipped、否则 failed；调用点仅 `=== 'written'` 计成功 + `added.failed` 字段。
+- **main.js — encrypt-enable/disable 持久化顺序风险（低危）**：先加密/解密全部文件再 saveSettings，saveSettings 抛错被吞 → 文件已加密但 settings 未写，重启后日记看似丢失。修复：saveSettings 单独 catch 返回 `settings_save_failed` + 明确警告勿重启。
+
 ## [4.2.1] — 2026-08-06
 
 ### 加密链加固
@@ -139,6 +344,18 @@
 - 导入不再向加密目录写明文；merge 读加密 JSON
 - 加密锁定态在 UI 呈现（不再幽灵日志）
 - `disable`/`enable` 迁移守卫（`_migrating`）；unlock 读窗口回退
+
+
+**详细修复记录**
+
+- **main.js — save-diary 非 locked 写失败静默丢数据（中危，Round 3 复核）**：save-diary 只拦 `wr.ok===false && wr.locked`，磁盘满/权限/IO 错误的 `{ok:false,error}` 穿透返回 `{ok:true}` → 渲染层显示保存成功但日记未落盘。修复：与 `_saveDayLogNote` 一致——所有非 ok 返回如实上报（`locked` 或 `save_failed`+error）。
+- **main.js — JSON 导出明文读加密日志详情（中危）**：`JSON.parse(fsp.readFile(log-details))` 明文读 → dirEnc 启用时读密文字节 JSON.parse 抛异常被 catch → 导出 JSON 永久缺 logDetails 字段。修复：改 `DIRENC.readJson`（locked 时 value null 如实缺省）。
+- **main.js — _importJSONSubdir 直写加密目录（中危）**：`fsp.copyFile/writeFile` 直写加密目标（C.DIARY_DIR），overwrite 明文落盘违反隐私契约、merge 读加密 JSON 抛异常丢数据。修复：加 `useDirenc` 参数（diaries 传 true），读走 `DIRENC.readJson`、写走 `DIRENC.atomicWriteJson`，locked 时跳过计 localSkipped。
+- **main.js — _scanImportDir 冲突预览读密文（低危）**：`fs.readFileSync(destPath)` 读加密 DIARY_DIR → diff 密文乱码/误判。修复：DIARY_DIR 目标改用 `DIRENC.readJson` 取明文 value 再序列化 diff。
+- **renderer.js/main.js — 加密锁定态未上报幽灵日志（中危）**：loadDayLogDetail 忽略 `r.locked` 转 organize-day 生成无法落盘的假日志、loadDiary 忽略 locked 显示「无日记」+失效按钮。修复：① loadDayLogDetail/loadDiary 判 `r.locked` 显示只读提示 return；② `_organizeDayCore` locked 时返回 null。
+- **dirEncrypt.js — disable/enable 缺 _migrating 守卫（低危）**：disable()/enable() 全量遍历期间并发 writeText 用当前 _key 加密落盘，完成后 enabled=false+_key=null 文件保留魔数按明文解析失败。修复：外包 `_migrating=true`（finally 恢复），与 unlock() 一致。
+- **dirEncrypt.js — unlock 迁移读窗口旧密文回退（低危）**：encrypt 阶段 _key 已切 newKey，旧 key 密文文件并发 readText/readJson 解密失败返回 null（_migrating 只挡写不挡读）→ 迁移窗口 UI 短暂显示「无日记」。修复：加 `_migratePrevKey`，readText 解密失败回退旧 key 重试一次。
+- **dirEncrypt.js — unlock 迁移崩溃窗口（低危）**：encrypt 全量重加密后持久化新 salt+hash，期间崩溃配置仍持旧 salt → newKey 文件永久不可解。修复（内存级双 key 兜底）：`_migratePrevKey` 覆盖迁移进程内旧文件可读；持久化 prev 双 key 为更深防护留待后续。
 
 ## [4.2.0] — 2026-08-06
 
@@ -150,6 +367,17 @@
 - `aggregateBy` knownSourceDays 过滤相关性修复
 - renderer.js 改动后 SRI 哈希同步
 
+
+**详细修复记录**
+
+- **main.js — save-diary 绕过 DIRENC 加密层（中危）**：`save-diary` IPC 用明文 `_atomicWriteJson` 写 diaries，绕过加密层（其他日记写入路径都用 DIRENC）。加密启用+解锁时日记明文落盘、启用+锁定（只读态）时写明文违反隐私契约。修复：改用 `DIRENC.atomicWriteJson`，locked 时返回 `{ok:false, reason:'locked'}`。
+- **analytics.js — _sourcesNewerThan 单 probe 误判删除（低危，Round 2 复核）**：探删除实现 bug：任一 probe ENOENT 即返回 true → summaries 缺但 log-details 在的天，60s TTL 内每次缓存命中强制重算，热力图/聚合缓存被永久禁用。修复：仅当该日 summaries+log-details 全部 ENOENT 且 knownSourceDays 含该日才判删除。
+- **analytics.js — aggregateBy knownSourceDays 过滤相关性（低危，Round 2 复核）**：knownSourceDays 从过滤后 days 构建，但 statsTotals 全局累计 → 删除不过滤日不被探测，statsTotals 陈旧到 TTL。修复：无过滤时（唯一累计 statsTotals 场景）用 `aggSourceDays`（全部 keys 的非零 aggregateDay 结果）构建。
+- **dirEncrypt.js — 回滚窗口并发写旧钥（低危，Round 2 复核）**：unlock 迁移失败回滚路径 `_key` 仍是 newKey 时 `_transformAll(newKey,'decrypt')` 还原明文，回滚窗口并发写用 newKey 加密 → 切回 r.key 后永久不可读。修复：回滚解密**前**先 `_key = r.key`（_transformAll 用显式 key 参数不依赖 _key）。
+- **dirEncrypt.js — decrypt 阶段并发写竞态（中危，Round 2 复核）**：unlock 迁移 decrypt 阶段 `_key` 仍是 r.key，并发 writeText 写旧钥密文 → 切 `_key=newKey` 后 encrypt 遍历跳过 → 永久不可读。修复：加模块级 `_migrating` 标志，writeText 开头 `if(_migrating) return {ok:false, locked:true}`，unlock 迁移 try/finally 恢复。
+- **importer.js — normDate 死条件（低危，Round 2 复核）**：`v < 1e12` 在秒分支恒真（入口 v<1e11）是死条件，真实秒戳 [4.1e9,1e11) 仍被 ms 重解析成 1970 并被接受。修复：改 `v < 1e11` 明确「只对秒分支考虑重解析」+ 修正注释说明固有歧义取舍。
+- **renderer.html — SRI 哈希未同步（低危）**：改 renderer.js 后 renderer.html 的 SRI integrity 未同步重生成，严格 SRI 生产构建下整页加载失败。修复：运行 `node scripts/verify-sri.js` 重新生成落盘（本回合已 PASS）。
+
 ## [4.1.1] — 2026-08-06
 
 ### 数据完整性 & 加密边缘态
@@ -159,6 +387,18 @@
 - `dirEncrypt` unlock 迁移并发写修复（旧钥密文不再孤儿化）
 - 派生块键跨天/跨小时校验
 - 双尾点 IP SSRF 绕过封堵
+
+
+**详细修复记录**
+
+- **analytics.js — _timelineDateLabel 时区偏移（中危）**：`new Date(dayKey)`（ISO 纯日期按 UTC 解析）后取本地 getDate/getMonth/getDay → UTC 负偏移时区（UTC-1..-12，全球约 1/3 时区）日期标签与星期偏移到前一天；与 weekRange/monthRange 的 `'T00:00:00'` 本地解析口径不一致。修复：统一改为 `new Date(dayKey + 'T00:00:00')`。
+- **pipes.js — 无 summaries 天漏日记摘要（低危）**：`_buildContext` 的 `if(!summs||!summs.length) continue;` 在日记摘要追加前，无 summaries 但有 diary 的影子天（save-diary 手工保存/仅存 diary/imported）日记摘要被跳过。修复：重构循环，日记摘要块移到 continue 前，无 summaries 有日记时也输出 `## dk` 标题。
+- **dirEncrypt.js — unlock 迁移并发写旧钥（低危）**：迁移路径 `_key` 先设为旧派生密钥，`_transformAll(newKey,'encrypt')` 重加密期间并发透明写用旧钥加密带魔数 → 被重加密遍历跳过 → 最终 `_key=newKey` 后该文件新钥解密失败不可读。修复：重加密前先 `_key=newKey`，失败回滚分支同步切回旧钥。
+- **summary.js — 记录派生块键跨天/小时污染（低危）**：`_listBlockCandidatesForDate` 从 data.json 记录 image 派生块键时未校验 im[1]==dayKey、im[2]==当前小时 → 跨天/跨小时引用（还原/手工编辑/损坏）以外日期生成错误块键，污染 export/backup/verify/repair 枚举口径。修复：从 hrPath basename 提取 dayKey+hour，加 `if(im[1]!==hrDate||im[2]!==hrHour) continue;`。
+- **config.js — 双尾点 IP 归一化（低危，Round 1 复核增强）**：上一轮 `s.replace(/\.$/,'')` 只剥一个尾点，`127.0.0.1..` 仍判非 IP → SSRF 退化到仅 DNS 阻断（实测可绕过保存/运行时双重校验）。修复：改 `s.replace(/\.+$/,'')` 剥全部尾点 + `_isPrivateIP` 的 `.local` 判断前同样归一化（覆盖 `foo.local.` 尾点 FQDN）。实测：单/双/三尾点 IP 全部判私网，`8.8.8.8` 仍公网，`foo.local.` 判私网。
+- **importer.js — normDate 秒/毫秒重解析歧义（低危，Round 1 复核）**：Round 1 窗口化启发式对真实秒戳落在 [~4.1e9,1e11) 区间（year>2100）时触发 `new Date(v)` 重解析 → 秒戳错转 1970（相差 ~130 年）。修复：收紧重解析条件，仅当 `new Date(v)` 年份落在 [1970,2100] 且按秒解析 year>2100 才重解析。
+- **analytics.js — _sourcesNewerThan 无法发现文件删除（低危，Round 1 复核增强）**：三点采样 stat ENOENT 被当「不更新」→ 已删除日的旧数据最长滞后 60s TTL。修复：新增 `knownSourceDays` 参数（缓存构建时 blockCount>0 的日集合），采样日 stat ENOENT 且该日在集合中 → 强制重算；getYearHeatmap + aggregateBy 两处缓存均接入。
+- **renderer.js — onUpdate 内容签名中间块变更（低危，遗留）**：`_sig` 只取 `len:lastSummarizedAt:lastBlock`，中间块内容变更（长度/末尾不变）签名不变 → heatmap/timeline 不刷新展示旧数据。修复：签名增强加入首块 block/desc 长度 + 末尾块 desc 长度（O(1) 比较）。
 
 ## [4.1.0] — 2026-08-06
 
@@ -170,6 +410,20 @@
 - IPC 契约修复：`set-auto-organize-log` 补入 preload 白名单 + 设置开关
 - 尾点 IPv4 SSRF 绕过封堵（`_normalizeIP` 剥全部尾点）
 - 缓存 TTL 日期中间失效、时间同步重试、showToast 类型安全、时间线陈旧渲染修复
+
+
+**详细修复记录**
+
+- **importer.js / summary.js / main.js — 同秒连拍截图不可见（数据丢失，中危）**：`-SS_N.png` 碰撞命名不匹配 block-key 正则 → 扫描/汇总/导出管线完全漏掉。已放宽全部 6 处 PNG 文件名正则（summary.js ×4、main.js ×2）支持可选 `(?:_\d+)?` 序号后缀。
+- **analytics.js / summary.js — dayKey 路径逃逸（中危）**：`getDashboardData`/`_listBlockCandidatesForDate`/`collectBlockRecords` 用未校验 dayKey 拼 `path.join` → `..\` 可越目录读任意 JSON。已加严格 `YYYY-MM-DD` 校验（非法返回空结果/null）。
+- **main.js / preload.js / renderer — IPC 契约断链（中危）**：`set-auto-organize-log` handler 存在但缺失 preload `CMD_WHITELIST` 且无 renderer UI。已补白名单 + 设置页开关（`applyAutoOrganizeLog` + ALLOWED_CLICK_FNS 注册 + 加载回显）。
+- **config.js — 尾点 IPv4 绕过 SSRF（低危）**：`10.0.0.1.` 被 `net.isIPv4` 判非法 → `_isPrivateIP` 返回 false。`_normalizeIP` 现先剥单个尾点。实测：`10.0.0.1.`/`127.0.0.1.` → 私网，`8.8.8.8` → 公网。
+- **importer.js — normDate epoch 秒/毫秒误判（低危）**：2001-09-09 前毫秒戳（~9.78e11）被当秒乘 1000 → 荒谬的 ~33000 年日期。改窗口化启发式 `v>=1e11→毫秒、否则秒` + `year>2100` 按毫秒重解析兜底。
+- **analytics.js — 缓存 TTL 不失效中间日期（低危）**：`_sourcesNewerThan` 只 stat 最新一天 → 手动编辑区间中间日期在 60s TTL 内不失效。现采样首/中/末三日（≤6 次 fs.stat）。
+- **preload.js — time-sync 重试耗尽后永久 offset 0（低危）**：500ms/1s/2s 重试全失败后渲染进程永远用 offset 0 → 与主进程时钟不一致导致日期键错位。已加每 30s 定时重试直到 `_timeSyncReceived` 置位。
+- **pipes.js — 跨日超 MAX_CTX_BLOCKS（低危）**：外层日循环 + 日记摘要拼接可超 120 块上限。两处均加 `lines.length < MAX_CTX_BLOCKS` 边界判断。
+- **renderer.js — showToast 无类型保护（低危）**：非字符串 msg（如 Error 对象）在 `.startsWith` 抛 TypeError。现先 `String(msg ?? '')`，覆盖全部 332 处调用点。
+- **renderer.js — renderTimeline 缓存长度判断陈旧渲染（低危）**：`_allSummariesRev.length===allSummaries.length` 在长度巧合时渲染陈旧时间线。引入 `_summariesRevGen` 内容版本号，3 处赋值点均递增。
 
 ## [4.0.0] — 2026-08-03
 
@@ -208,7 +462,7 @@
 
 ### 加固与质量发布
 
-本次发布为综合性加固，处理**约 180 个问题**，横跨安全、加密、数据完整性、性能与导出隐私。
+本次发布为综合性加固，处理**约 180 个问题**横跨安全、加密、数据完整性、性能与导出隐私。
 
 **安全（SSRF / XSS / IPC / 路径）**
 - SSRF：全地址 DNS 解析阻断多 A 记录 / DNS 重绑定；AWS/GCP/Azure/阿里云元数据 IP 黑名单；config.js `_normalizeIP` 新增八进制整数与简写点分形式（`017700000001`、`127.1`、`192.168.1`）归一化
@@ -250,7 +504,7 @@
 
 ### 加固与质量检查
 
-**已解决 54 个 ScreenshotAnalyzer 问题**，覆盖 9 大质量维度（代码质量、模块化、安全性、可维护性、功能正常、测试、更新、文档）。
+**54 个问题已解决**，覆盖 9 个质量维度（代码质量、模块化、安全性、可维护性、功能性、测试、更新、文档）。
 
 **安全**
 - 消除所有 innerHTML 路径的 XSS 风险 — `escUrl()`、`isValidUrl()`、DOMPurify
@@ -267,45 +521,32 @@
 - `helpers.js` `readRecords` 添加 50MB 大小限制
 - `renderer.js` 提取 `updatePreview()` 辅助函数
 
-**验证**：全部 54 个修复已确认应用；所有安全守卫活跃；语法检查通过；零硬编码绝对路径；关键路径零裸捕获。
-
-### 工具脚本重构（79 个问题）
-
-- 各 Python 工具脚本标准化退出码（`exit(0 if success else 1)`）
-- 所有工具文件改用公共模块（`_bridge_common`、`_debug_common`）— 重复问题已解决
-- 语法检查通过；零硬编码 API Key/路径
+**验证**：全部 54 项修复已确认应用；所有安全守卫活跃；语法检查通过；零硬编码绝对路径；关键路径零裸捕获。
 
 ## [1.2.5] — 2026-07-29 / 07-30
 
 ### 加固与质量检查
 
 - **代码质量**：5 个 JS 文件通过 Node.js 语法检查；innerHTML 模式全部使用 `esc()` 转义
-- **模块化**：4 模块服务拆分；config.js 单一数据源；IPC 处理器按域分组；`CMD_WHITELIST` 执行 IPC 白名单
-- **安全性**：`security_findings.json` 中全部 14 项发现均已处理 — sandbox:true、safeStorage 加密、SSRF 防护、输入校验、DOM XSS 消除
+- **模块化**：4 模块服务拆分明细；config.js 单一数据源；IPC 处理器按域分组；CMD_WHITELIST 执行 IPC 白名单
+- **安全性**：security_findings.json 中全部 14 项发现均已处理 — sandbox:true、safeStorage 加密、SSRF 防护、输入校验、DOM XSS 消除
 - **可维护性**：清晰的节标题、一致的命名约定、文档化的架构
 - **健壮性**：向后兼容性确认，兼容既有 data.json 格式
-
-### 工具脚本维护
-
-- `fix(test_simple.py)`：补充缺失的 `import subprocess` / `import time`（修复运行时 NameError）
-- `fix(Pixelle-Video)`：`asset_based.py` / `History.py` 中 2 处裸 `except:` → `except Exception:`
-- `docs(analyze_image.py)`：补充完整文档字符串 + CLI 参数校验 + 文件存在性检查
-- `fix(final_test.py, test_simple.py)`：添加标准化 `exit(0)` 退出码
-- `chore(.gitignore)`：添加虚拟环境 / Electron 构建产物 / 操作系统临时文件
 
 ---
 
 ## [1.2.4] — 2026-07-29
 
 ### Fixed
-- `main.js` `notifySumm()` 在更新 hash 前先检查窗口存活 — 防止窗口被销毁时状态丢失
-- `main.js` 补充缺失的备份 IPC 处理器（`verify-backup-integrity`、`select-backup-dir`、`get-backup-config`、`get-backup-size`、`set-backup-schedule`、`set-backup-retention`、`set-backup-poll-interval`）— 此前渲染进程调用这些命令时无对应处理器，返回 `"unknown: cmd"` 错误
-- `renderer.js` `updateBtn()` 硬编码 `'20s'` → 动态读取 `screenshotInterval` 变量
-- `renderer.js` `setPeriod()` 移除 `window.event` 降级 — 改用 `e.target` 或回退到首个 `.period-btn`
-- `renderer.js` `applyBgOpacity()` 增加 `isNaN()` 守卫 — 防止 `NaN` 写入 CSS 自定义属性
-- `renderer.js` `_callParen()` 正则允许函数名和参数周围有空白 — `fn ( arg )` 不再静默失败
-- `helpers.js` `withFileLock()` 返回值吞掉未处理的 rejection — 防止 Node.js `unhandledRejection` 崩溃
-- `main.js` `loadSettings()` 初始化备份配置默认值（`backupDir`、`backupSchedule`、`backupRetentionDays`、`backupPollInterval`）
+- **fix(main.js)**: `notifySumm()` 在更新 hash 前先检查窗口存活 — 防止窗口被销毁时状态丢失
+- **fix(main.js)**: 补充缺失的备份 IPC 处理器 — `verify-backup-integrity`、`select-backup-dir`、`get-backup-config`、`get-backup-size`、`set-backup-schedule`、`set-backup-retention`、`set-backup-poll-interval` — 此前渲染进程调用这些命令时无对应处理器，返回 `"unknown: cmd"` 错误
+- **fix(renderer.js)**: `updateBtn()` 硬编码 `'20s'` → 动态读取 `screenshotInterval` 变量
+- **fix(renderer.js)**: `setPeriod()` 移除 `window.event` 降级 — 改用 `e.target` 或回退到首个 `.period-btn`
+- **fix(renderer.js)**: `applyBgOpacity()` 增加 `isNaN()` 守卫 — 防止 `NaN` 写入 CSS 自定义属性
+- **fix(renderer.js)**: `_callParen()` 正则现在允许函数名和参数周围有空白 — `fn ( arg )` 不再静默失败
+- **fix(helpers.js)**: `withFileLock()` 返回值吞掉未处理的 rejection — `return next.catch(() => {})` 防止 Node.js `unhandledRejection` 崩溃
+- **fix(main.js)**: `loadSettings()` 初始化备份配置默认值 — `backupDir`、`backupSchedule`、`backupRetentionDays`、`backupPollInterval`
+
 
 ---
 
@@ -409,6 +650,7 @@
   - Magic Number 文件头校验（防止伪造扩展名上传）
   - 文件存在性自动检查（启动时清理已丢失的图片引用）
 - **logo_source.html** — CSS 机器人眼 Logo 素材
+- **logo.png** — 由 CSS 素材经 Electron 离屏 BrowserWindow 渲染生成
 
 ### 修复
 - saveSettings 的 catch 块空实现 → 输出错误日志
@@ -472,3 +714,41 @@
 - Agentic 问答引擎
 - NDJSON 存储格式
 - 6 标签页 UI：监控、动态、日记、看板、问答、设置
+
+### 1.x 时代加固记录（2.0.0 之前）
+
+早期无版本号加固工作（2026-07 中下旬，1.0.0 之后、2.0.0 之前），在新建功能面（dirEncrypt、offline-ocr、export/import、search、kanban、manual、pipes、privacy）上加固。**约 130 个根问题**。此处保留原始审计轨迹，已压缩为便于阅读的发布说明。
+
+**目录加密与密钥安全（dirEncrypt / safeStorage）**
+- 所有读取方（search/analytics/kanban/export）经 `DIRENC.readJson` 透明解密
+- PBKDF2 迭代 100k→600k、最短密码 4→8 位、unlock 自动迁移 + 部分失败回滚；`_migrating`/`_migratePrevKey` 防并发写旧钥
+- safeStorage fail-closed 覆盖全部持久化机密；`$pbkdf2$` → safeStorage 迁移；`_backupEncPayload` 从备份/导出 settings 快照剥离
+
+**SSRF / 网络层防护**
+- `createPinnedAgent` 将连接固定到已验证公网 IP（封 DNS 重绑定 TOCTOU）
+- IP 归一化剥尾点/双尾点绕过；`_SENSITIVE_CMDS` 源门禁
+- 仅允许 https 重定向；`_validateEndpointRuntime` 内置域名快速路径（每 tick 免 DNS 往返）
+
+**导出/导入往返与隐私**
+- 导出生成可被 `_importDataFromDir` 接受的 backup 形镜像目录
+- 掩码导出携带 `masked` 标记；还原端拒绝掩码包（防止 '***' 覆盖真实数据）
+- userCustom/imported 进入 JSON 与目录往返；`screenshotsExcluded` 诚实化
+
+**数据完整性 / 防丢失**
+- `_readRecordsRaw` 合并 .overflow 历史 + mtime/去重修正
+- apply-cleanup 压缩先合并既有归档再原子写（避免覆盖已删截图的唯一副本）
+- 可恢复副本加锁 + 路径守卫；`_mergeDataJson` 原子合并
+
+**性能与缓存**
+- analytics mapLimit 并发聚合、日期采样失效
+- loadSummaries 冻结缓存 + 浅拷贝读路径；`_aggCache` LRU
+- OCR worker 复用/就绪缓存/队列上限；`_validateEndpointRuntime` 消除每 tick 最长 2s 停顿
+
+**提示注入防护与隐私掩码**
+- `sanitizePromptContext` 用 <data>…</data> 隔离不可信 OCR 文本并中和注入分隔符
+- timeline/search 概要对 PRIV.maskText 掩码；PII 正则 safe-regex 校验 + 长度上限（防 ReDoS）
+
+**代码去重 / 可维护性 / 验证基建**
+- `updateJsonFile` 统一 10 处读写骨架；sections.js 合并聚类（删 ~130 行重复）
+- verify-direnc-readers / verify-vendor-checksum / verify-style-sink 脚本；每轮 SRI 再生成
+

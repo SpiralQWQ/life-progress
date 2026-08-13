@@ -1,35 +1,10 @@
-# Dependencies
-node_modules/
-
-# Runtime data (personal screenshots / diaries)
-screenshots/
-summaries/
-diaries/
-exports/
-manual-notes/
-user-custom/
-audit/
-
-# Build artifacts
-out_v*/
-dist/
-release/
-*.exe
-*.zip
-
-# Logs / temp
+/out_v*
 *.bak
 .tmp_*
+audit/
 =*
-temp/
-模型协同日志/
 audit-config.jsonl
-
-# Keys & env
-.env
-*.key
-*.pem
-
-# Editor
-.vscode/
-.idea/
+node_modules/
+dist/
+temp/
+data/

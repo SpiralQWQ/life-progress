@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="logo.png" alt="LifeProgress" width="64">
+  <img src="assets/logo.png" alt="LifeProgress" width="64">
 </p>
 
 <p align="center">
@@ -7,8 +7,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-4.4.4-blue" alt="Version">
-  <img src="https://img.shields.io/badge/electron-28.3.3-47848f" alt="Electron">
+  <img src="https://img.shields.io/github/stars/SpiralQWQ/life-progress" alt="GitHub stars">
+  <img src="https://img.shields.io/badge/version-4.5.1-blue" alt="Version">
+  <img src="https://img.shields.io/badge/electron-43.0.0-47848f" alt="Electron">
   <img src="https://img.shields.io/badge/AI-GLM%20%7C%20Qwen-8b5cf6" alt="AI">
   <img src="https://img.shields.io/badge/platform-Windows-lightgrey" alt="Platform">
   <img src="https://img.shields.io/badge/license-AGPL%203.0%20%7C%20Commercial-blue" alt="license">
@@ -70,7 +71,7 @@ LifeProgress is a desktop activity-tracking tool. Every 20 seconds it captures y
 
 ## First Launch
 
-1. **Select AI provider** — GLM (智谱) or Qwen (阿里百炼)
+1. **Select AI provider** — GLM or Qwen
 2. **Enter API Key** — paste your key from the provider's console
 3. **Test connection** — automatically verifies the API before saving
 4. **Choose vision model** — pick from the clickable list (or enter a custom model ID)
@@ -102,9 +103,9 @@ LifeProgress is a desktop activity-tracking tool. Every 20 seconds it captures y
 └─────────────────────────┼──────────────────────────────────────┘
                           │ HTTPS
                    ┌──────┴──────┐
-                   │ GLM 智谱    │
-                   │  — or —      │
-                   │ Qwen 阿里百炼│
+                   │    GLM      │
+                   │   — or —    │
+                   │    Qwen     │
                    └─────────────┘
 ```
 
@@ -121,51 +122,44 @@ L5 (QA):    3-round agentic keyword search → AI answer
 ### Module Structure
 
 ```
-ScreenshotAnalyzer/
-├── config.js              (2191L) Dual-provider config + dynamic getters + custom provider
-├── glm.js                 (275L)  AI API client (GLM/Qwen)
-├── engine.js              (62L)   Service barrel export
-├── main.js                (9951L) Electron main process (200 IPC + tray + timers + encryption + scheduler)
-├── preload.js             (312L)  IPC security bridge (200-command whitelist)
-├── renderer.html          (1378L) Frontend UI + CSS + 13 tabs
-├── renderer.js            (11360L) Frontend logic + visual + data management
-└── services/
-    ├── helpers.js         (832L)  NDJSON I/O + date utils
-    ├── summary.js         (1309L) 10min summary + diary (7 categories)
-    ├── analytics.js       (1235L) Dashboard aggregation
-    ├── export.js          (1636L) Export (JSON/ZIP/CSV/XLSX/PDF/images, encrypted-aware)
-    ├── importer.js        (978L)  External import + migration
-    ├── search.js          (604L)  Full-text search
-    ├── dirEncrypt.js      (475L)  Directory-level AES-GCM encryption
-    ├── pipes.js           (387L)  Lightweight plugin agents
-    ├── kanban.js          (369L)  Kanban board views
-    ├── updater.js         (358L)  Auto-update
-    ├── qa.js              (302L)  Agentic Q&A engine
-    ├── providers.js       (244L)  BYO-LLM provider abstraction
-    ├── privacy.js         (208L)  Privacy exclusion lists
-    ├── tags.js            (296L)  Free-form tagging
-    ├── goals.js           (300L)  Goal tracking curves
-    ├── offline-ocr.js     (577L)  Offline OCR (PaddleOCR→ONNX WASM)
-    ├── statviews.js       (140L)  Multi-dimensional statistics
-    ├── manual.js          (159L)  Manual capture
-    ├── captureMode.js     (84L)   Capture mode
-    ├── customize.js       (270L)  Visual customization
-    ├── sections.js        (97L)   Section management
-    ├── theme.js           (32L)   Light/dark theme
-    └── date-utils-shared.js (106L) Shared date utilities
+life-progress/
+├── assets/                    App icons / donation QR / logo
+├── data/                      Runtime data (screenshots/summaries/diaries/log-details), separated from source
+├── vendor/xlsx                Vendored xlsx (spreadsheet export)
+└── src/
+    ├── main.js              (3860L)  Electron main process (IPC + tray + timers + scheduler)
+    ├── main-state.js        (161L)   Shared runtime state (single source of truth)
+    ├── config.js            (1071L)  Config: providers/constants/getters (audit/endpoint/fingerprint split to services)
+    ├── glm.js               (275L)   AI API client (GLM/Qwen)
+    ├── engine.js            (62L)    Service barrel export
+    ├── preload.js           (312L)   IPC security bridge (200-command whitelist)
+    ├── renderer.html        (1468L)  Frontend UI + tabs
+    ├── renderer.css         (1422L)  Frontend styles
+    ├── renderer/            (5 + features/12)  Frontend logic modules by domain
+    ├── handlers/            (31)     IPC handler modules (factory + ctx-injected, thin routing)
+    ├── scripts/             (11)     Verify / audit scripts (npm test)
+    └── services/            (33 + export/13)
+        ├── summary.js + summary-data.js + summary-diary.js
+        ├── analytics.js + analytics-dimensions.js + analytics-focus.js
+        ├── export/ (csv / pdf / xlsx / zip / json-day / json-export / logseq / manual-notes / packages / renderers / snapshot / estimate)
+        ├── backup.js / audit.js / endpoint.js / fingerprint.js (P3/P5 split domains)
+        ├── importer.js / search.js / dir-encrypt.js / pipes.js / kanban.js
+        ├── updater.js / qa.js / providers.js / privacy.js / tags.js / goals.js
+        ├── offline-ocr.js / statviews.js / manual.js / capture-mode.js / customize.js
+        └── data-access.js / utils.js / date-utils-shared.js / log.js / sections.js / theme.js
 ```
 
 ## Quick Start
 
 ### Option A: Download installer (recommended)
 
-Download `LifeProgress-4.4.4-Setup.exe`, run it — the setup wizard walks you through provider and API key configuration.
+Download the latest installer from the [Releases](https://github.com/SpiralQWQ/life-progress/releases) page and run it — the setup wizard walks you through provider and API key configuration.
 
 ### Option B: Run from source
 
 ```bash
 # 1. Enter the app directory
-cd ScreenshotAnalyzer
+cd life-progress
 
 # 2. Install dependencies
 npm install
@@ -176,6 +170,14 @@ npm start
 
 **Prerequisites**: Node.js 18+, GLM API Key from [open.bigmodel.cn](https://open.bigmodel.cn),
 or Qwen API Key from [Bailian Console](https://bailian.console.aliyun.com).
+
+### Option C: Build a Windows installer (optional)
+
+```bash
+npm run build
+```
+
+Produces a Windows NSIS installer under `dist/`.
 
 ## Earlier Features (v1.2.3 and earlier)
 
@@ -197,7 +199,7 @@ All values are persisted to `settings.json` via IPC `set-visual-setting` and app
 
 Beyond built-in GLM and Qwen, you can now connect any OpenAI-compatible API:
 
-1. Select **Custom (第三方)** from the provider dropdown
+1. Select **Custom** from the provider dropdown
 2. Enter your **Endpoint URL** (e.g. `https://your-api.com/v1/chat/completions`)
 3. Enter your **Model ID** (e.g. `gpt-4o-mini`)
 4. Enter your **API Key**
@@ -243,7 +245,7 @@ When you close the window:
 
 | Parameter | Description |
 |:-----|------|
-| **AI Provider** | GLM 智谱 / Qwen 阿里百炼, dropdown switch |
+| **AI Provider** | GLM / Qwen, dropdown switch |
 | **API Key** | Auto-tests connection on input, saves only on success |
 | **Vision Model** | Click list to select, or custom model ID |
 | **Appearance** | Custom background / AI avatar / user avatar |
@@ -298,7 +300,9 @@ Providers are selected at runtime via the setup overlay; config.js dynamically s
 - **Privacy Vault**: Export masking toggle + sensitive-string scan
 - **Desktop Tray**: Today's active time, current project, export today
 
-## IPC API (200 Commands, whitelist in preload.js)
+## IPC API (200 Commands, whitelist in src/preload.js)
+
+> The full 200-command whitelist lives in `src/preload.js` (the single choke point); representative commands below.
 
 `start` · `stop` · `status` · `config` · `open-dir` · `get-summaries` · `get-diary` · `generate-diary` · `get-diary-dates` · `get-dashboard` · `get-heatmap` · `get-hourly` · `qa-ask` · `test-api` · `test-custom-api` · `get-key-status` · `set-key` · `set-model` · `clear-key` · `open-url` · `open-file` · `get-providers` · `start-summary-cycle` · `clear-all-data` · `quit` · `select-image` · `get-appearance` · `reset-appearance` · `get-visual-settings` · `set-visual-setting` · `select-data-dir` · `set-data-dir` · `get-data-dates` · `compress-date-data` · `delete-date-screenshots` · `export-date-data`
 
@@ -312,7 +316,7 @@ Providers are selected at runtime via the setup overlay; config.js dynamically s
 - **Timer re-entrance guard**: clears all timer refs on restart, no memory leaks
 - **Magic Number validation**: uploaded images verified by file header, blocks fake extensions
 - **File existence check**: `get-appearance` auto-cleans lost image refs, silent fallback to default
-- **Visual key whitelist**: `ALLOWED_VISUAL_KEYS` in main.js IPC handler (only known keys accepted)
+- **Visual key whitelist**: `ALLOWED_VISUAL_KEYS` in src/handlers/visual.js (only known keys accepted)
 - **Command injection defense**: `execFileSync` + `JSON.stringify` args instead of `execSync` shell concatenation
 - **API key leak defense**: export strips keys from packaged `settings.json`
 - **Local file path safety**: dedicated `open-file` IPC uses `shell.openPath()` — no protocol validation bypass
@@ -326,12 +330,16 @@ Providers are selected at runtime via the setup overlay; config.js dynamically s
 | 1 | Medium | Q&A 3-round search takes 10-20s, no streaming output yet |
 | 2 | ~~Medium~~ Fixed | Auto-cleanup shipped (Settings → Auto-Cleanup, retention-day strategy) |
 
+## Contributing
+
+Contributions are welcome — bug reports, feature ideas, and pull requests all help. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and adhere to our [Code of Conduct](CODE_OF_CONDUCT.md) before submitting.
+
 ## Related Files
 
 - `CHANGELOG.md` — Full version history (English)
 - `CHANGELOG_zh.md` — Full version history (Chinese)
 - `README_zh.md` — 中文说明
-- `logo.png` — App icon (rendered from CSS robot-eye artwork)
+- `assets/logo.png` — App icon (rendered from CSS robot-eye artwork)
 
 ## License
 
