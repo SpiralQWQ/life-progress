@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/github/stars/SpiralQWQ/life-progress" alt="GitHub stars">
   <img src="https://img.shields.io/badge/版本-4.5.1-blue" alt="Version">
   <img src="https://img.shields.io/badge/electron-43.0.0-47848f" alt="Electron">
-  <img src="https://img.shields.io/badge/AI-GLM_%2B_Qwen-8b5cf6" alt="AI">
+  <img src="https://img.shields.io/badge/AI-GLM%20%7C%20Qwen-8b5cf6" alt="AI">
   <img src="https://img.shields.io/badge/平台-Windows-lightgrey" alt="Platform">
   <img src="https://img.shields.io/badge/许可-AGPL%203.0%20%7C%20商业-blue" alt="license">
 </p>

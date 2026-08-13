@@ -1,5 +1,7 @@
 # Changelog
 
+All notable changes to LifeProgress are documented here.
+
 ---
 
 ## [4.5.1] — 2026-08-13
@@ -64,6 +66,8 @@
 - **Config panel**: 5 rows (model/resolution/engine/data dir/API status)
 - **Settings**: capture architecture copy (timed capture, change-detection, 5-min fallback analysis, OCR fallback)
 - **Capture**: event-mode static-screen 5-min forced analysis fallback (prevents missed records while reading a long document)
+
+---
 
 ## [4.4.6] — 2026-08-10
 

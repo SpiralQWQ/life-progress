@@ -327,6 +327,8 @@ Providers are selected at runtime via the setup overlay; config.js dynamically s
 
 ## Security
 
+For responsible disclosure and our security policy, see [SECURITY.md](SECURITY.md).
+
 - API keys stored in `%APPDATA%/LifeProgress/settings.json`, never hardcoded
 - `contextIsolation: true` + `nodeIntegration: false`
 - Preload exposes only `cmd()` + `onUpdate()` methods
@@ -386,6 +388,9 @@ A: It's stored in the OS-protected app-data directory, never hardcoded, and stri
 - `CHANGELOG.md` — Full version history (English)
 - `CHANGELOG_zh.md` — Full version history (Chinese)
 - `README_zh.md` — 中文说明
+- `CONTRIBUTING.md` — Contribution guide
+- `SECURITY.md` — Security policy
+- `COMMERCIAL.md` — Commercial license information
 - `assets/logo.png` — App icon (rendered from CSS robot-eye artwork)
 
 ## License
