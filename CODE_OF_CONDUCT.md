@@ -51,8 +51,8 @@ an individual is officially representing the community in public spaces.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
-<maintainer-email@example.com> (or via the repository's Security tab). All
+reported to the community leaders responsible for enforcement via the
+repository's [Security tab](https://github.com/SpiralQWQ/life-progress/security). All
 complaints will be reviewed and investigated promptly and fairly.
 
 ## Attribution
