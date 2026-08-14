@@ -44,17 +44,6 @@
 - [相关文件](#相关文件)
 - [许可证](#许可证)
 
-## 💛 支持 / 打赏
-
-如果这个项目对你有任何帮助，欢迎请我喝杯咖啡。这完全是自愿的——无论是否支持，项目都保持免费开源。对于独立开发者来说，每一份小小的认可都弥足珍贵。
-
-<p align="center">
-  <img src="assets/donate_wechat.jpg" alt="微信支付" width="200">
-  <img src="assets/donate_alipay.jpg" alt="支付宝" width="200">
-</p>
-
-<p align="center"><i>感谢你耐心读到这里。🙏</i></p>
-
 ## 这是什么
 
 生命进度是一款桌面活动追踪工具。每 20 秒自动截取屏幕，发送到 GLM/Qwen 云端视觉模型分析，建立完整的时间线——10 分钟汇总、每日 AI 日记、数据看板、自然语言问答。
@@ -392,3 +381,14 @@ A: 存放在系统保护的 AppData 目录，永不硬编码，导出时自动�
 
 - **开源** — 代码以 AGPL-3.0 授权（见 [LICENSE](LICENSE)）。修改必须保持开源，包括网络服务。
 - **商业** — 闭源或商业用途，参见 [COMMERCIAL.md](COMMERCIAL.md) 获取商业许可。
+
+## 💛 支持 / 打赏
+
+如果这个项目对你有任何帮助，欢迎请我喝杯咖啡。这完全是自愿的——无论是否支持，项目都保持免费开源。对于独立开发者来说，每一份小小的认可都弥足珍贵。
+
+<p align="center">
+  <img src="assets/donate_wechat.jpg" alt="微信支付" width="200">
+  <img src="assets/donate_alipay.jpg" alt="支付宝" width="200">
+</p>
+
+<p align="center"><i>感谢你耐心读到这里。🙏</i></p>

@@ -44,17 +44,6 @@
 - [Related Files](#related-files)
 - [License](#license)
 
-## 💛 Support / Tip
-
-If this project has helped you in any way, you're welcome to buy me a coffee. It's completely voluntary — the project stays free and open-source regardless. For an independent developer, every small token of appreciation matters.
-
-<p align="center">
-  <img src="assets/donate_wechat.jpg" alt="WeChat Pay" width="200">
-  <img src="assets/donate_alipay.jpg" alt="Alipay" width="200">
-</p>
-
-<p align="center"><i>Thanks for reading all the way down here. 🙏</i></p>
-
 ## What It Does
 
 LifeProgress is a desktop activity-tracking tool. Every 20 seconds it captures your screen and sends it to GLM/Qwen cloud vision models for analysis, building a complete timeline — 10-minute summaries, daily AI diary, dashboard, and natural-language Q&A.
@@ -399,3 +388,14 @@ Dual-licensed under **AGPL-3.0** or a **commercial license**.
 
 - **Open source** — the code is AGPL-3.0 (see [LICENSE](LICENSE)). Modifications must stay open-source, including network services.
 - **Commercial** — for closed-source or commercial use, see [COMMERCIAL.md](COMMERCIAL.md) to obtain a commercial license.
+
+## 💛 Support / Tip
+
+If this project has helped you in any way, you're welcome to buy me a coffee. It's completely voluntary — the project stays free and open-source regardless. For an independent developer, every small token of appreciation matters.
+
+<p align="center">
+  <img src="assets/donate_wechat.jpg" alt="WeChat Pay" width="200">
+  <img src="assets/donate_alipay.jpg" alt="Alipay" width="200">
+</p>
+
+<p align="center"><i>Thanks for reading all the way down here. 🙏</i></p>
